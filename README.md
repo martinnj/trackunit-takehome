@@ -89,9 +89,40 @@ mutation {
 The revert is a new bulk update with its own id, so follow it with the query above. Devices that can't or shouldn't be
 restored are `SKIPPED`, with a reason.
 
-## What I built
+### Demo: 200 devices at normal speed
 
-Work in progress; [plan.md](docs/plan.md) lists what is done.
+With everything running in Docker, this sets the first 200 devices of `acc_nordbyg` to `POWER_SAVE`. Run it from the
+root of the repo:
+
+```bash
+SERIALS=$(awk -F, '$2 == "acc_nordbyg" { print "\"" $1 "\"" }' src/main/resources/devices.csv | head -200 | paste -sd,)
+
+curl -s http://localhost:8090/graphql \
+  -H 'Content-Type: application/json' -H 'X-Account-Id: acc_nordbyg' \
+  -d '{
+    "query": "mutation ($input: CreateBulkUpdateInput!) { createBulkUpdate(input: $input) { bulkUpdate { id status } errors { code message } } }",
+    "variables": { "input": { "settingKey": "operatingMode", "value": "POWER_SAVE", "serialNumbers": ['"$SERIALS"'] } }
+  }'
+```
+
+Then follow it, and revert it, with the two requests above. This is what one run gave. The number of busy devices
+differs per run, because it is random:
+
+| Step | Result |
+|---|---|
+| Update, right after creating it | 167 in progress, 33 skipped (GW200s, which have no `operatingMode`). Reverting it now is refused. |
+| Update, after 6 seconds | 143 applied, 11 busy, 13 not answered yet |
+| Update, after 2 minutes | The last 13 are timed out, so the update is finished |
+| Newer update: 3 of the devices to `DEEP_SLEEP` | 3 applied |
+| First revert | 81 restored, 10 busy, 109 skipped. The 3 newer changes are skipped as `CHANGED_SINCE`. |
+| Update, after almost 6 minutes | 5 of the 13 timed-out devices have answered after all |
+| Second revert | 10 restored: the ones that were busy. 4 of the 5 late devices needed restoring, and timed out again. |
+| Second revert, after 5 minutes | Those 4 have answered too, so 14 restored |
+
+The update really changed 98 devices. Of those, 95 got their old value back and 3 kept their newer one. A technician's
+change can't be shown this way, because only the tests can simulate one; the newer update stands in for it.
+
+## What I built
 
 - **Create a bulk update:** validated and stored with one row per device.
 - **Send it and handle the answers:** a scheduled worker sends the changes, matches the answers to them, and times out
@@ -129,8 +160,6 @@ A device that was left out is `SKIPPED` from the start. The [architecture docume
 diagram and all the reasons.
 
 ## Decisions I made and why
-
-(validation, async handling, timeouts, revert rules, anything you weighed up)
 
 **Libraries**
 
@@ -259,8 +288,23 @@ diagram and all the reasons.
   queued after it are never sent. The simulator's device list is fixed, so this can't happen here.
 - A revert doesn't check again that its devices still belong to the account. In real life a machine could have been sold
   since the original update. Accounts are fixed in the simulator.
+- If an update is reverted twice in quick succession, the second revert can give `CHANGED_SINCE` as the reason where
+  `CHANGE_IN_PROGRESS` would be more accurate. This happens when a device has applied the first revert, but the worker
+  hasn't processed its answer yet, usually within half a second. The device is still correctly left out, so I left it.
 
 ## Things that surprised me
+
+- I spent more time doing the 'show how you work' portion than I did on actual code. The AI can bang
+  out the feature code so fast the slowest portion was often the overhead of me testing, reviewing,
+  and documenting/taking notes.
+- I suspect Claude could probably have one-shotted the task itself.
+- When applying changes to devices, ones that time out can still apply the updates at a later date.
+  Which is a thing that could be picked up by doing patrol sweeps, but that is also a lot of work
+  for what is hopefully a small subset of devices. I would talk that over with a product manager
+  once I had a better idea of how often devices timed out to see if it's a business problem or not.
+- This turned out to be remarkably similar to incident handling at my last position, where I would
+  have an agent act as sparring partner (and googler), taking notes of all information gathered and
+  all decisions made, so a comprehensive report can be written after the fact.
 
 ## Testing: what I tested and why
 
@@ -292,9 +336,76 @@ diagram and all the reasons.
 
 ## How I used AI
 
+I think the easiest way to explain this is probably with a timeline of sorts:
+1. After extracting the starterkit I had Claude give me an overview of the contents and code, see the
+   [docs](docs/handout-architecture.md)
+2. Got Claude to draft its own guardrails in [CLAUDE.md](CLAUDE.md), then had it adjust them to taste.
+   It was asked to use the takehome PDF as the source for hard-rules, which I supplemented with my
+   own.
+3. Merged in some generalist skills from Matt Pocock (grilling, hand-off, and wait-what), along with
+   my own for craft PR titles and descriptions (commit-pr).
+   They where used to stress-test plans, designs and to catch up on what I thought was weird about
+   either implementations or suggestions.
+4. Had Claude create all the minimal glue, like Dockerfile, docker-compose, etc. So the project
+   compiles into a single image with a java application that starts but does nothing.
+5. Created the first drafts of the [Architecture](docs/architecture.md) and [Plan](docs/plan.md)
+   documents by ping-ponging with the AI.
+6. Incrementally implemented the plan by starting fresh Claude Code sessions for each major section of
+   the plan. This ensures its context window stays tidy and prevents context bloat, which is both
+   expensive and (in my subjective experience) causes most models to perform substantially worse.
+7. Tons of proofreading the README.
+
+The choice to use an agent for all the code is twofold:
+1. The brief made it clear it was expected, and the interviews mentioned Trackunit being AI-first,
+   so my ability to type Java didn't seem relevant. Instead I opted to let the LLM do the work I
+   would be bad at, and assumed a design and supervisor role where it could be used as a rubberduck
+   and reviewer of ideas.
+2. I haven't written Java in more than a decade, 4 hours is not enough to relearn. :)
+
+
+### Where I overruled it
+
+Rarely during implementation, and that was the point. Most disagreements came up while planning,
+which was always meant to be a back-and-forth. By the time code was written, the design was settled
+and each step was small, so the agent had little room to run off and need reining in.
+
+What was left was mostly steering: Deciding what went into each step, and questioning choices I
+didn't follow. For example, I asked why a skipped device in a revert still shows a requestedValue.
+I kept the behaviour, but had the reasoning and its downside written down.
+It is the same approach mentioned in "Things that surprised me", about how it reminds me a bit of
+incident handling in my last position.
+
+
 ## If this went to production: what I'd do next
 
-- **Real authentication that denies by default**, for example with Spring Security, instead of trusting a header. A new
-  operation would then be protected even if its author forgets about it. Filtering data by account is still needed.
+- More robust authentication, for example with Spring Security, instead of trusting a header. A new
+  operation would then be protected even if its author forgets about it. Filtering data by account
+  is still needed.
+- More durable database design, like replication, HAProxy, etc, but maybe that is an ops issue.
+  Probably wrap the database connection in a way that lets us handle failover neatly.
+- Depending on how long bulk updates should be stored for, either partition the tables, or create a
+  worker that runs on some fixed schedule and deletes all updates older than some interval.
+- There are some holes with regards to "devices that were changed on site" for instance. For reverts,
+  it would be useful if devices included their **old** value in the ack message.
+- Depending on business needs caching could be added, either in-process or via memcached or redis or
+  similar.
+- I would physically separate the workers from the API. We can't do this right now because the
+  simulator lives in-process, but in real life, I would host the API in one place, and the workers
+  in another.
+- Spend more time on debugging tools. I have given no thought to debugging, trace collection,
+  performance measurements, etc.
+- Create a skill for feature development. Something that reflects the team's conventions more
+  concretely, and can help with 'gotchas' in testing, so the agent can always lean on knowledge from
+  prior sessions. Something AI agents struggle with, a new run is often a completely clean context.
+- Spend time cleaning up/reorganizing. Right now everything is just sitting in a single `bulkupdate`
+  folder.
+- Test closer to reality. `DidItWorkTest` and `UndoItTest` already run the whole flow, from GraphQL to
+  the simulator, but always with simulated devices and a database that starts out empty. I would add
+  tests against real hardware, and run migrations against a copy of realistic data.
+- All the regular gitops and CI/CD stuff, build, test, staging pipelines, automatic agent reviews, etc.
+- Create a harness/script for the end-to-end testing so it doesn't have to be hand-fed in a
+  terminal/graphiql.
 
 ## Time spent
+
+Somewhere between 4-4.5 hours. Personal life had me pause this a couple of times.

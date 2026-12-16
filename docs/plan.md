@@ -18,7 +18,7 @@ Each row is one pull request.
 | 2 | Create and query | 1.1 to 1.4, 3.1, 3.2 | Create an update in GraphiQL and see its pending devices | [x] |
 | 3 | Send and receive | 2.1 to 2.5, 6.2 | Answer **"Did it work?"** | [x] |
 | 4 | Revert | 4.1 to 4.4, 6.3 | Answer **"Undo it."** | [x] |
-| 5 | Hand-in | 6.4, 6.5 | Submit | [ ] |
+| 5 | Hand-in | 6.4, 6.5 | Submit | [x] |
 
 ## 1. Create a bulk update
 
@@ -90,8 +90,8 @@ Most tests are listed with their feature. This section covers the shared setup a
   - Check that the slow device is first `TIMED_OUT` and then `APPLIED`.
 - [x] **6.3 End-to-end: "Undo it."** Update, local change on one device, revert, then compare the simulator's values.
   - Includes a device that answers after the first revert, and is restored by a second one.
-- [ ] **6.4 Demo run.** The full flow in Docker at normal speed with 200 devices. Save the requests in the README.
-- [ ] **6.5 README.** Every section filled in, and checked against the code. The author writes *Time spent*,
+- [x] **6.4 Demo run.** The full flow in Docker at normal speed with 200 devices. Save the requests in the README.
+- [x] **6.5 README.** Every section filled in, and checked against the code. The author writes *Time spent*,
   *Things that surprised me* and *How I used AI*.
 
 ### Devices for tests
