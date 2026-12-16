@@ -304,7 +304,9 @@ Based on the starter kit's sketch, with these changes:
 | `revertedBy` is a list | An update can be reverted more than once |
 | `reason` stays a string | Devices can send reasons we don't know |
 
-Request problems are returned in the payload's `errors`. A missing `X-Account-Id` header is a normal GraphQL error.
+Request problems are returned in the payload's `errors`. A missing `X-Account-Id` header is a normal GraphQL error,
+raised by the operation and not by `AccountInterceptor`, so GraphiQL can still load the schema without it.
+Every `BulkUpdateService` method the controller calls takes the account id, and lookups filter on it in the SQL.
 `bulkUpdate` returns null for an unknown id or another account's update.
 
 ## Configuration

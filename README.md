@@ -19,7 +19,7 @@ docker compose up -d db
 mvn spring-boot:run
 ```
 
-Run the tests with `mvn test` (there are none yet).
+Run the tests with `mvn test`.
 `docker compose down` stops everything; add `-v` to also delete the database.
 
 ## Example GraphQL requests
@@ -39,6 +39,12 @@ Run the tests with `mvn test` (there are none yet).
 ```
 
 ### Example `bulkUpdate`
+
+Needs the account header. In GraphiQL, add it in the **Headers** tab at the bottom:
+
+```json
+{ "X-Account-Id": "acc_nordbyg" }
+```
 
 ```graphql
 {
@@ -72,6 +78,19 @@ Returns null currently since it's not implemented.
 - `postgresql`: the Postgres JDBC driver.
 - `spring-boot-starter-test`: JUnit, AssertJ and Spring test support.
 
+**Validation**
+
+- Integers are normalised (`060` becomes `60`) and values are trimmed. Values are compared as text, and a device
+  may report `60` when sent `060` (a GW200 does), so a successful update would look like it applied a different value.
+
+**Account header**
+
+- The check for `X-Account-Id` is in each operation, not in the interceptor. GraphiQL loads the schema without the
+  header, so rejecting every request without it would break its documentation and autocomplete.
+- The weakness is that a new operation could forget the check. To limit that, every service method the controller calls
+  will take the account id, so an operation can't reach any data without one. A global check was left out: it would only
+  prove that the header exists, not that the data belongs to that account.
+
 **Build and runtime**
 
 - Postgres rather than H2, so development uses a real production-grade database, allows for easy
@@ -103,8 +122,16 @@ Returns null currently since it's not implemented.
 
 ## Testing: what I tested and why
 
+- `SettingTest`: the limits of each setting. A wrong limit would either block a valid update or send one that every
+  device rejects. It also covers normalisation, because results are decided by comparing values as text.
+- `AccountHeaderTest`: a missing header gives a clear error, and GraphiQL still loads. It uses real HTTP, because that
+  is where the header and the GraphiQL page exist.
+
 ## How I used AI
 
 ## If this went to production: what I'd do next
+
+- **Real authentication that denies by default**, for example with Spring Security, instead of trusting a header. A new
+  operation would then be protected even if its author forgets about it. Filtering data by account is still needed.
 
 ## Time spent
