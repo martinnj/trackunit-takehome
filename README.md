@@ -19,7 +19,7 @@ docker compose up -d db
 mvn spring-boot:run
 ```
 
-Run the tests with `mvn test` (there are none yet).
+Run the tests with `mvn test`.
 `docker compose down` stops everything; add `-v` to also delete the database.
 
 ## Example GraphQL requests
@@ -72,6 +72,11 @@ Returns null currently since it's not implemented.
 - `postgresql`: the Postgres JDBC driver.
 - `spring-boot-starter-test`: JUnit, AssertJ and Spring test support.
 
+**Validation**
+
+- Integers are normalised (`060` becomes `60`) and values are trimmed. Values are compared as text, and a device
+  may report `60` when sent `060` (a GW200 does), so a successful update would look like it applied a different value.
+
 **Build and runtime**
 
 - Postgres rather than H2, so development uses a real production-grade database, allows for easy
@@ -102,6 +107,9 @@ Returns null currently since it's not implemented.
 ## Things that surprised me
 
 ## Testing: what I tested and why
+
+- `SettingTest`: the limits of each setting. A wrong limit would either block a valid update or send one that every
+  device rejects. It also covers normalisation, because results are decided by comparing values as text.
 
 ## How I used AI
 

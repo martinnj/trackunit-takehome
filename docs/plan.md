@@ -22,7 +22,7 @@ Each row is one pull request.
 
 ## 1. Create a bulk update
 
-- [ ] **1.1 Settings.** `Setting` enum with allowed values, supported models and value normalisation.
+- [x] **1.1 Settings.** `Setting` enum with allowed values, supported models and value normalisation.
   - *Test:* limits of each range, an unknown mode, and `060` becoming `60`.
 - [ ] **1.2 Account header.** `AccountInterceptor` passes `X-Account-Id` on. A missing header gives a clear error, and
   GraphiQL still loads without one.
