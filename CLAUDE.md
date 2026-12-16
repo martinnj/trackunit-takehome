@@ -20,8 +20,9 @@ not need to re-read the PDF. If the two ever disagree, the PDF wins; fix this fi
 - **Stay inside the MVP.** Total budget is about 4 hours. Spare time goes to tests and the README, never
   to extra features. Unfinished work gets written down, not rushed.
 - **No real customer data or personal information** in the repo. All fixture data is fictional.
-- **Don't rewrite git history:** no squash, amend of pushed commits, or force-push. Reviewers read the
-  history, so keep commits small, each with one purpose and a clear message.
+- **Don't rewrite git history:** no amend of pushed commits or force-push, and never squash `main`. Pull
+  requests are squash-merged and stay available on GitHub (see the README). Reviewers read the history, so
+  keep each pull request small, with one purpose and a clear message.
 - **Treat `handout/` as read-only.** The starter kit is already unpacked into `src/main`.
 
 ## How to work
