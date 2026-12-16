@@ -4,7 +4,51 @@ Takehome for Trackunit
 
 ## How to run it (and how to run the tests)
 
+Everything in Docker:
+
+```bash
+docker compose up --build
+```
+
+Then open GraphiQL at <http://localhost:8090/graphiql>.
+
+With Java 21 and Maven on the host, run only the database in Docker:
+
+```bash
+docker compose up -d db
+mvn spring-boot:run
+```
+
+Run the tests with `mvn test` (there are none yet).
+`docker compose down` stops everything; add `-v` to also delete the database.
+
 ## Example GraphQL requests
+
+### Get the available fields for `bulkUpdate`
+
+```graphql
+{
+  __typename
+  __type(name: "BulkUpdate") {
+    fields {
+      name
+      type { name kind }
+    }
+  }
+}
+```
+
+### Example `bulkUpdate`
+
+```graphql
+{
+  bulkUpdate(id: "1") {
+    id
+    status
+  }
+}
+```
+Returns null currently since it's not implemented.
 
 ## What I built
 
@@ -19,6 +63,24 @@ Takehome for Trackunit
 ## Decisions I made and why
 
 (validation, async handling, timeouts, revert rules, anything you weighed up)
+
+**Libraries**
+
+- `spring-boot-starter-web`: the HTTP server that GraphQL runs on.
+- `spring-boot-starter-graphql`: Spring for GraphQL, required by the brief.
+- `spring-boot-starter-jdbc`: connection pool, transactions and plain SQL access.
+- `postgresql`: the Postgres JDBC driver.
+- `spring-boot-starter-test`: JUnit, AssertJ and Spring test support.
+
+**Build and runtime**
+
+- Postgres rather than H2, so development uses a real production-grade database, allows for easy
+  data inspection even when the app is running.
+- Postgres 17 rather than 18, because the Flyway version managed by Spring Boot 3.5 predates 18.
+  That keeps Flyway open as an option.
+- Two-stage Dockerfile: the first stage builds with the JDK and Maven, the final image has only a
+  JRE.
+- Port 8090, because 8080 is often taken, but you can pick whatever in the docker-compose.
 
 ## What I cut, and why
 

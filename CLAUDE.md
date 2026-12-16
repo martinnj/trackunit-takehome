@@ -33,7 +33,8 @@ not need to re-read the PDF. If the two ever disagree, the PDF wins; fix this fi
   as settled, and don't settle extra ones in passing.
 - **Be honest about state.** Say what is rough, untested or cut. Never claim a test passed without running it.
 - **No Java on the PATH?** Run the build in a JDK container with Docker. Don't search for or install a JDK.
-- There is no build file yet. When one is added, put the exact build, test and run commands here.
+- **Commands:** build `mvn package`, test `mvn test`, run `docker compose up -d db` then `mvn spring-boot:run`,
+  or everything in Docker with `docker compose up --build`. The app listens on port 8090.
 
 ## Required behaviour
 
@@ -112,8 +113,7 @@ Code is in `src/main/java/com/trackunit/devicecase/gateway/`. `DeviceSimulator` 
 - `src/main/resources/graphql/schema-sketch.graphqls` is a starting point, not a contract. Rename it to
   `schema.graphqls` rather than copying it, or types will be defined twice. Note changes and reasons in
   the README.
-- `.gitignore` excludes `*.jar`, which would silently drop a Maven or Gradle wrapper jar. It does not
-  exclude `target/`, `build/` or IDE folders.
+- `.gitignore` excludes `*.jar`, which would silently drop a Maven or Gradle wrapper jar.
 
 ## README
 

@@ -1,0 +1,14 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: devicecase
+  datasource:
+    # Defaults suit running on the host; containers override the URL with SPRING_DATASOURCE_URL.
+    url: jdbc:postgresql://localhost:5432/devicecase
+    username: devicecase
+    password: devicecase
+  graphql:
+    graphiql:
+      enabled: true

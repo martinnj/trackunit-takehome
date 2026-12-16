@@ -1,0 +1,4 @@
+# Only what the image build needs.
+*
+!pom.xml
+!src

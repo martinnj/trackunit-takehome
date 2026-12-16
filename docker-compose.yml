@@ -1,0 +1,33 @@
+name: devicecase
+
+services:
+  app:
+    build: .
+    ports:
+      - "8090:8090"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/devicecase
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-trixie
+    # Local development credentials, matching application.yaml.
+    environment:
+      POSTGRES_DB: devicecase
+      POSTGRES_USER: devicecase
+      POSTGRES_PASSWORD: devicecase
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h forces TCP, so the temporary server used during first-time setup doesn't count as ready.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "devicecase"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  db-data:
