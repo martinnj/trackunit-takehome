@@ -19,7 +19,7 @@ docker compose up -d db
 mvn spring-boot:run
 ```
 
-Run the tests with `mvn test`.
+Run the tests with `mvn test`. Docker must be running, because they start their own temporary Postgres.
 `docker compose down` stops everything; add `-v` to also delete the database.
 
 ## Example GraphQL requests
@@ -60,7 +60,16 @@ Returns null currently since it's not implemented.
 
 ## Data model
 
-(tables, and why they look like that)
+The schema is in [V1__create_bulk_update_tables.sql](src/main/resources/db/migration/V1__create_bulk_update_tables.sql).
+No code reads or writes the tables yet.
+
+- `bulk_update`: what Anna creates, queries and reverts.
+- `device_change`: one row per device in an update. It is both the list of work to send and the history.
+  A partial unique index allows only one open change per device and setting, because overlapping changes could be
+  applied in either order.
+- `device_ack`: raw answers. There is no foreign key, because an answer can arrive before its command id is stored.
+
+The [architecture document](docs/architecture.md#data-model) has the full reasoning.
 
 ## States and transitions
 
@@ -76,7 +85,11 @@ Returns null currently since it's not implemented.
 - `spring-boot-starter-graphql`: Spring for GraphQL, required by the brief.
 - `spring-boot-starter-jdbc`: connection pool, transactions and plain SQL access.
 - `postgresql`: the Postgres JDBC driver.
+- `flyway-core`: creates the schema from versioned SQL files at startup, so its evolution is visible in the repo.
+- `flyway-database-postgresql`: Flyway's Postgres support, which is a separate module since Flyway 10.
 - `spring-boot-starter-test`: JUnit, AssertJ and Spring test support.
+- `spring-boot-testcontainers`: points the application at the test database without extra configuration.
+- `testcontainers` `postgresql`: starts a real Postgres for the tests. H2 doesn't support the partial unique index.
 
 **Validation**
 
@@ -96,7 +109,6 @@ Returns null currently since it's not implemented.
 - Postgres rather than H2, so development uses a real production-grade database, allows for easy
   data inspection even when the app is running.
 - Postgres 17 rather than 18, because the Flyway version managed by Spring Boot 3.5 predates 18.
-  That keeps Flyway open as an option.
 - Two-stage Dockerfile: the first stage builds with the JDK and Maven, the final image has only a
   JRE.
 - Port 8090, because 8080 is often taken, but you can pick whatever in the docker-compose.
@@ -126,6 +138,7 @@ Returns null currently since it's not implemented.
   device rejects. It also covers normalisation, because results are decided by comparing values as text.
 - `AccountHeaderTest`: a missing header gives a clear error, and GraphiQL still loads. It uses real HTTP, because that
   is where the header and the GraphiQL page exist.
+  It also starts the whole application on an empty Postgres, so it fails if the migration doesn't run.
 
 ## How I used AI
 

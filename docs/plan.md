@@ -68,8 +68,8 @@ Each row is one pull request.
 
 ## 5. Store it in a relational database
 
-- [ ] **5.1 Flyway.** Add `flyway-core` and `flyway-database-postgresql`, with their reasons in the README.
-- [ ] **5.2 Schema.** `V1__create_bulk_update_tables.sql`, as in the architecture document.
+- [x] **5.1 Flyway.** Add `flyway-core` and `flyway-database-postgresql`, with their reasons in the README.
+- [x] **5.2 Schema.** `V1__create_bulk_update_tables.sql`, as in the architecture document.
   - *Test:* 6.1 starts the application, which runs the migration.
 
 ## 6. Test it
@@ -77,6 +77,7 @@ Each row is one pull request.
 Most tests are listed with their feature. This section covers the shared setup and the tests that span features.
 
 - [ ] **6.1 Test setup.** Testcontainers with Postgres 17, because H2 doesn't support the partial unique index.
+  - Done so far: `TestDatabase` starts Postgres, and `AccountHeaderTest` starts the application with it.
   - The simulator runs with a `timeScale` of 0.01 and no random failures. Timeouts are scaled to match.
   - Check which GraphQL test client can send headers without adding WebFlux.
   - *Test:* the application starts.
