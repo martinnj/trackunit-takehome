@@ -16,7 +16,7 @@ Each row is one pull request.
 |---|---|---|---|---|
 | 1 | Database and test setup | 5.1, 5.2, 6.1 | Start the app with its schema in place | [x] |
 | 2 | Create and query | 1.1 to 1.4, 3.1, 3.2 | Create an update in GraphiQL and see its pending devices | [x] |
-| 3 | Send and receive | 2.1 to 2.5, 6.2 | Answer **"Did it work?"** | [ ] |
+| 3 | Send and receive | 2.1 to 2.5, 6.2 | Answer **"Did it work?"** | [x] |
 | 4 | Revert | 4.1 to 4.4, 6.3 | Answer **"Undo it."** | [ ] |
 | 5 | Hand-in | 6.4, 6.5 | Submit | [ ] |
 
@@ -37,14 +37,14 @@ Each row is one pull request.
 
 ## 2. Send it and handle answers
 
-- [ ] **2.1 Configuration.** `BulkUpdateProperties`, `simulator.time-scale`, scheduling enabled, and an empty
+- [x] **2.1 Configuration.** `BulkUpdateProperties`, `simulator.time-scale`, scheduling enabled, and an empty
   worker.
-- [ ] **2.2 Send.** Send `PENDING` rows and store the command id. Retry while the gateway is unavailable, up to the limit.
+- [x] **2.2 Send.** Send `PENDING` rows and store the command id. Retry while the gateway is unavailable, up to the limit.
   - *Test:* with `gatewayFailureRate(1)`, a row stays `PENDING` until the limit and then becomes `FAILED`.
-- [ ] **2.3 Store answers.** `AckListener`, registered before the worker's first run.
-- [ ] **2.4 Apply answers.** The update statement from the architecture document.
+- [x] **2.3 Store answers.** `AckListener`, registered before the worker's first run.
+- [x] **2.4 Apply answers.** The update statement from the architecture document.
   - *Test:* an answer stored before its command id is still applied.
-- [ ] **2.5 Time out.**
+- [x] **2.5 Time out.**
   - *Test:* covered by 6.2.
 
 ## 3. Show the result
@@ -81,11 +81,11 @@ Most tests are listed with their feature. This section covers the shared setup a
 - [x] **6.1 Test setup.** Testcontainers with Postgres 17, because H2 doesn't support the partial unique index.
   - Everything shared is in `TestSetup`. Test classes also share the running application, so a test must not assume
     an empty database or an untouched device.
-  - The simulator runs with a `timeScale` of 0.01 and no random failures. Tests scale our timeouts to match,
-    once 2.1 adds them.
+  - The simulator runs with a `timeScale` of 0.01 and no random failures. Our own timeouts are scaled
+    to match in `src/test/resources/config/application.yaml`.
   - GraphQL client: `WebGraphQlTester`. It can send headers, and unlike `HttpGraphQlTester` it doesn't need WebFlux.
   - *Test:* the application starts.
-- [ ] **6.2 End-to-end: "Did it work?"** One update through GraphQL, with the device mix below, checked until it finishes.
+- [x] **6.2 End-to-end: "Did it work?"** One update through GraphQL, with the device mix below, checked until it finishes.
   - Use a 1 second answer timeout: normal devices answer within 40 ms, slow ones after 1.5 to 3 seconds.
   - Check that the slow device is first `TIMED_OUT` and then `APPLIED`.
 - [ ] **6.3 End-to-end: "Undo it."** Update, local change on one device, revert, then compare the simulator's values.

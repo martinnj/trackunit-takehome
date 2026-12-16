@@ -1,0 +1,5 @@
+# Added on top of the main application.yaml, which still applies. Matches the simulator in TestSetup, which is 100 times
+# faster than normal: most devices answer within 40 ms, and slow ones after 1.5 to 3 seconds.
+bulk-update:
+  answer-timeout: 1s
+  worker-interval: 100ms
