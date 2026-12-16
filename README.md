@@ -22,6 +22,13 @@ mvn spring-boot:run
 Run the tests with `mvn test`. Docker must be running, because they start their own temporary Postgres.
 `docker compose down` stops everything; add `-v` to also delete the database.
 
+The time limits and the simulator's speed are in [application.yaml](src/main/resources/application.yaml). To try other
+values without editing it, for example a shorter answer timeout:
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.arguments=--bulk-update.answer-timeout=10s
+```
+
 ## Example GraphQL requests
 
 Every request needs the account header. In GraphiQL, add it in the **Headers** tab at the bottom:
@@ -46,11 +53,11 @@ mutation {
 ```
 
 The first two devices are queued. The third is a GW200, which has no `operatingMode`, and the fourth doesn't exist, so
-those two are left out.
+those two are left out. The update is sent in the background, so the status starts as `IN_PROGRESS`.
 
 ### Query a bulk update
 
-Use the id from the previous request:
+Use the id from the previous request, and repeat it to follow the progress. Most devices answer within 4 seconds:
 
 ```graphql
 {
@@ -66,14 +73,14 @@ Use the id from the previous request:
 
 Work in progress; [plan.md](docs/plan.md) lists what is done.
 
-- **Create a bulk update:** validated and stored with one row per device. Nothing is sent to devices yet, so accepted
-  devices stay `PENDING`.
+- **Create a bulk update:** validated and stored with one row per device.
+- **Send it and handle the answers:** a scheduled worker sends the changes, matches the answers to them, and times out
+  devices that stay silent.
 - **Query a bulk update:** its status, counts per outcome, and what happened to each device.
 
 ## Data model
 
 The schema is in [V1__create_bulk_update_tables.sql](src/main/resources/db/migration/V1__create_bulk_update_tables.sql).
-`device_ack` is not used yet.
 
 - `bulk_update`: what Anna creates, queries and reverts.
 - `device_change`: one row per device in an update. It is both the list of work to send and the history.
@@ -91,8 +98,14 @@ A bulk update's status is calculated from its devices:
 - `COMPLETED`: every device applied the requested value, so there is nothing to look into.
 - `COMPLETED_WITH_ISSUES`: finished, but at least one device ended in another state. Skipped devices count as issues.
 
-The [architecture document](docs/architecture.md#states) has the device states and a diagram. The transitions are not
-built yet, because nothing is sent.
+A device goes from `PENDING` to `SENT`, and then to the state that says what happened:
+
+- `APPLIED`, or `APPLIED_WITH_DIFFERENT_VALUE` when the device chose another value than requested.
+- `FAILED`: the device refused, or the gateway stayed unavailable. The reason says which.
+- `TIMED_OUT`: no answer in time. This is the only finished state that can still change, when a late answer arrives.
+
+A device that was left out is `SKIPPED` from the start. The [architecture document](docs/architecture.md#states) has a
+diagram and all the reasons.
 
 ## Decisions I made and why
 
@@ -129,6 +142,23 @@ built yet, because nothing is sent.
 - Devices are inserted in serial number order, so simultaneous requests can't deadlock.
 - The old value is saved when the update is created, before anything is sent. A crash and resend can then never replace
   it with the new value.
+
+**Sending and answers**
+
+- The request only stores the work, and one scheduled worker does the sending. Anna doesn't wait for 200 devices, and
+  an accepted update survives a restart.
+- The listener only stores answers, and the worker applies them. An answer can arrive before its command id is stored,
+  so it has to be kept somewhere until it can be matched. It also leaves one place that changes a device's state after
+  creation.
+- A late answer replaces `TIMED_OUT`. The device really did change, so ignoring the answer would tell Anna something
+  untrue, and a revert would miss the device.
+- The answer timeout (2 minutes, configurable) starts when the command is sent, not when the update is created. A
+  device shouldn't lose time because the gateway was unavailable.
+- If the gateway is unavailable, the change is tried again on every run for 2 minutes (configurable), and then becomes
+  `FAILED`. Without a limit, an outage would keep the update `IN_PROGRESS` forever.
+- If the application crashes between sending a command and storing its id, the command is sent again. Setting the same
+  value twice is harmless; losing the change is not.
+- `DEVICE_BUSY` is not retried. Anna sees the reason and can send a new update for those devices.
 
 **GraphQL schema** (changes to the starter kit's sketch)
 
@@ -182,6 +212,8 @@ built yet, because nothing is sent.
 
 - An id that isn't a number, such as `bulkUpdate(id: "abc")`, gives a generic `INTERNAL_ERROR` instead of null. Ids come
   from the API itself, so I left it.
+- If a device disappears from the directory between creating and sending, `send()` throws on every run, and the changes
+  queued after it are never sent. The simulator's device list is fixed, so this can't happen here.
 
 ## Things that surprised me
 
@@ -194,7 +226,14 @@ built yet, because nothing is sent.
 - `CreateBulkUpdateTest`: a rejected request stores nothing, a bad device doesn't stop the good ones, input is cleaned
   up, and a device has only one open change per setting. These rules decide what is sent to real machines.
 - `QueryBulkUpdateTest`: each device state leads to the right status, the counts add up, and another account can't see
-  the update. Anna relies on these for "Did it work?". It inserts the states directly, because nothing sends yet.
+  the update. Anna relies on these for "Did it work?". It inserts the states directly, to control them.
+- `DidItWorkTest`: the end-to-end test of the asynchronous flow. One update through GraphQL covers a normal device, one
+  that refuses, one that answers twice, one that never answers, one that answers after the timeout and one that is left
+  out. A second one covers a device that applies another value than requested.
+- `BulkUpdateWorkerTest`: an unavailable gateway is retried until the limit, and an answer that arrives before its
+  command id is stored still counts. The simulator can't produce either on demand.
+- Not covered by an automated test: a restart. I checked it by hand by killing the application right after it had sent
+  an update to 260 devices. After starting again, stored answers were kept and the other devices timed out.
 - Not covered by an automated test: simultaneous requests. I checked it by hand with 8 requests at once for the same 260
   devices. Each device got one open change, and nothing deadlocked.
 - `ApplicationTest`: the application starts with its schema in place, the test client sends the account header, and the

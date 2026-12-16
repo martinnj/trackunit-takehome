@@ -45,6 +45,7 @@ Two packages under `com.trackunit.devicecase`:
 | `BulkUpdateService` | Create and revert: validation and the rules below |
 | `Setting` | Enum of the three settings, with their allowed values and models |
 | `BulkUpdate`, `BulkUpdateDevice`, `DeviceCounts`, `CreateBulkUpdateInput`, `CreateBulkUpdatePayload`, `UserError` | Records for the GraphQL types. `BulkUpdate` also derives the status from the counts. |
+| `PendingChange` | Record for a change the worker still has to send |
 | `BulkUpdateRepository` | All SQL, through Spring's `JdbcClient` |
 | `BulkUpdateWorker` | The scheduled steps |
 | `AckListener` | Stores answers |
@@ -259,7 +260,7 @@ is never reported as a timeout. The clock starts when the command is sent, and `
 For each `PENDING` row, call `send()`, then store the command id and `SENT`.
 
 - **Gateway unavailable:** leave the row `PENDING` for the next run. If it was created longer ago than the send limit,
-  mark it `FAILED`.
+  mark it `FAILED` with `GATEWAY_UNAVAILABLE`.
 - **Crash between sending and storing:** the command is sent again after a restart. That is safe, because setting the
   same value twice has the same effect.
 
@@ -325,6 +326,8 @@ If a request has several problems, `errors` lists them all.
 | `bulk-update.send-limit` | `2m` | How long to keep trying an unavailable gateway |
 | `bulk-update.worker-interval` | `500ms` | Pause between worker runs |
 | `simulator.time-scale` | `1.0` | Simulator speed. It doesn't scale our timeouts. |
+
+The defaults are in `application.yaml`. Tests use shorter times, from `src/test/resources/config/application.yaml`.
 
 ## Known limits
 

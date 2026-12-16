@@ -1,7 +1,10 @@
 package com.trackunit.devicecase.bulkupdate;
 
+import com.trackunit.devicecase.gateway.DeviceAck;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -128,5 +131,96 @@ class BulkUpdateRepository {
                 .param("requestedValue", requestedValue)
                 .param("reason", reason)
                 .update();
+    }
+
+    /** Stores a device's answer. Devices can answer twice; the second one is ignored. */
+    void insertAck(DeviceAck ack) {
+        jdbc.sql("""
+                        INSERT INTO device_ack (command_id, status, reported_value, reason, received_at)
+                        VALUES (:commandId, :status, :reportedValue, :reason, :receivedAt)
+                        ON CONFLICT (command_id) DO NOTHING
+                        """)
+                .param("commandId", ack.commandId())
+                .param("status", ack.status().name())
+                .param("reportedValue", ack.reportedValue())
+                .param("reason", ack.reason())
+                .param("receivedAt", Timestamp.from(ack.receivedAt()))
+                .update();
+    }
+
+    /**
+     * Gives every change with a stored answer its final state. An answer whose command id isn't stored yet matches
+     * nothing and waits for a later run. TIMED_OUT is included because a late answer still means the device changed.
+     */
+    void applyAnswers() {
+        jdbc.sql("""
+                        UPDATE device_change c
+                        SET state = CASE
+                                WHEN a.status = 'REJECTED' THEN 'FAILED'
+                                WHEN a.reported_value = c.requested_value THEN 'APPLIED'
+                                ELSE 'APPLIED_WITH_DIFFERENT_VALUE'
+                            END,
+                            reported_value = a.reported_value,
+                            reason = a.reason,
+                            updated_at = now()
+                        FROM device_ack a
+                        WHERE a.command_id = c.command_id
+                          AND c.state IN ('SENT', 'TIMED_OUT')
+                        """)
+                .update();
+    }
+
+    void timeOutUnanswered(Duration answerTimeout) {
+        jdbc.sql("""
+                        UPDATE device_change
+                        SET state = 'TIMED_OUT', reason = 'NO_ANSWER', updated_at = now()
+                        WHERE state = 'SENT'
+                          AND sent_at < now() - make_interval(secs => :seconds)
+                        """)
+                .param("seconds", toSeconds(answerTimeout))
+                .update();
+    }
+
+    /** Oldest bulk update first. */
+    List<PendingChange> findPending() {
+        return jdbc.sql("""
+                        SELECT bulk_update_id, serial_number, setting_key, requested_value
+                        FROM device_change
+                        WHERE state = 'PENDING'
+                        ORDER BY bulk_update_id, serial_number
+                        """)
+                .query(PendingChange.class)
+                .list();
+    }
+
+    void markSent(PendingChange change, String commandId) {
+        jdbc.sql("""
+                        UPDATE device_change
+                        SET state = 'SENT', command_id = :commandId, sent_at = now(), updated_at = now()
+                        WHERE bulk_update_id = :bulkUpdateId AND serial_number = :serialNumber
+                        """)
+                .param("commandId", commandId)
+                .param("bulkUpdateId", change.bulkUpdateId())
+                .param("serialNumber", change.serialNumber())
+                .update();
+    }
+
+    /** Gives up on a change that couldn't be sent. Does nothing if it was created within the limit. */
+    void failIfOlderThan(PendingChange change, Duration sendLimit) {
+        jdbc.sql("""
+                        UPDATE device_change
+                        SET state = 'FAILED', reason = 'GATEWAY_UNAVAILABLE', updated_at = now()
+                        WHERE bulk_update_id = :bulkUpdateId AND serial_number = :serialNumber
+                          AND created_at < now() - make_interval(secs => :seconds)
+                        """)
+                .param("bulkUpdateId", change.bulkUpdateId())
+                .param("serialNumber", change.serialNumber())
+                .param("seconds", toSeconds(sendLimit))
+                .update();
+    }
+
+    /** With decimals, so a limit below a second also works. */
+    private static double toSeconds(Duration duration) {
+        return duration.toMillis() / 1000.0;
     }
 }

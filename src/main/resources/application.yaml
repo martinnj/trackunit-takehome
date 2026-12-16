@@ -12,3 +12,15 @@ spring:
   graphql:
     graphiql:
       enabled: true
+
+bulk-update:
+  # How long a device has to answer.
+  answer-timeout: 2m
+  # How long to keep trying to send while the gateway is unavailable.
+  send-limit: 2m
+  # Pause between two runs of the worker.
+  worker-interval: 500ms
+
+simulator:
+  # 1.0 is normal speed, 0.01 is 100 times faster. This doesn't scale our own timeouts above.
+  time-scale: 1.0
