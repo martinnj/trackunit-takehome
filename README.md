@@ -295,15 +295,15 @@ diagram and all the reasons.
 
 ## Things that surprised me
 
-- I spend more time doing the 'show how you work' portion that I did on actual code. The AI can bang
+- I spent more time doing the 'show how you work' portion than I did on actual code. The AI can bang
   out the feature code so fast the slowest portion was often the overhead of me testing, reviewing,
   and documenting/taking notes.
-- I suspect Claude could have probably oneshotted the task itself.
-- When applying changes to devices, that then time-out can still apply the updates at a later date.
+- I suspect Claude could probably have one-shotted the task itself.
+- When applying changes to devices, ones that time out can still apply the updates at a later date.
   Which is a thing that could be picked up by doing patrol sweeps, but that is also a lot of work
   for what is hopefully a small subset of devices. I would talk that over with a product manager
   once I had a better idea of how often devices timed out to see if it's a business problem or not.
-- This turned out to be remarkably similar to incident handling at my last position. Where I would
+- This turned out to be remarkably similar to incident handling at my last position, where I would
   have an agent act as sparring partner (and googler), taking notes of all information gathered and
   all decisions made, so a comprehensive report can be written after the fact.
 
@@ -339,24 +339,24 @@ diagram and all the reasons.
 
 I think the easiest way to explain this is probably with a timeline of sorts:
 1. After extracting the starterkit I had Claude give me an overview of the contents and code, see the
-   [docs](docs/handout-architecture)
-2. Get claude to draft it's own guardrails in [CLAUDE.md](CLAUDE.md), have it adjust them to taste.
-   It was asked to use the takehome PDF as the source for hard-rules, which I supplemented with me
+   [docs](docs/handout-architecture.md)
+2. Got Claude to draft its own guardrails in [CLAUDE.md](CLAUDE.md), then had it adjust them to taste.
+   It was asked to use the takehome PDF as the source for hard-rules, which I supplemented with my
    own.
 3. Had Claude create all the minimal glue, like Dockerfile, docker-compose, etc. So the project
    compiles into a single image with a java application that starts but does nothing.
-4. Create the first drafts of the [Architecture](docs/architecture.md) and [Plan](docs/plan.md)
+4. Created the first drafts of the [Architecture](docs/architecture.md) and [Plan](docs/plan.md)
    documents by ping-ponging with the AI.
-4. Incrementally implement the plan by starting fresh Claude Code sessions for each major section of
-   the plan. This ensures it's context window stays tidy, it prevents context bloat which is both
-   expensive and (in my subjective experience) causes most models to perform substationally worse.
+5. Incrementally implemented the plan by starting fresh Claude Code sessions for each major section of
+   the plan. This ensures its context window stays tidy and prevents context bloat, which is both
+   expensive and (in my subjective experience) causes most models to perform substantially worse.
 
-The choice to use an agent for all the code is two fold:
+The choice to use an agent for all the code is twofold:
 1. The brief made it clear it was expected, and the interviews mentioned Trackunit being AI-first,
    so my ability to type Java didn't seem relevant. Instead I opted to let the LLM do the work I
    would be bad at, and assumed a design and supervisor role where it could be used as a rubberduck
    and reviewer of ideas.
-2. I have written Java in more than a decade, 4 hours is not enough to relearn. :)
+2. I haven't written Java in more than a decade, 4 hours is not enough to relearn. :)
 
 
 ## If this went to production: what I'd do next
@@ -364,21 +364,21 @@ The choice to use an agent for all the code is two fold:
 - More robust authentication, for example with Spring Security, instead of trusting a header. A new
   operation would then be protected even if its author forgets about it. Filtering data by account
   is still needed.
-- More durable database design, like replication, HAPropxies, etc, but maybe that is an ops issue.
+- More durable database design, like replication, HAProxy, etc, but maybe that is an ops issue.
   Probably wrap the database connection in a way that lets us handle failover neatly.
 - Depending on how long bulk updates should be stored for, either partition the tables, or create a
-  worker that runs on some fixed schedule and delete all updates older than some interval.
-- There is some holes with regards to "devices that was changed onsite" for instance. It would be
-  useful for the ability to revert of devices would include their **old** value in the ack message.
+  worker that runs on some fixed schedule and deletes all updates older than some interval.
+- There are some holes with regards to "devices that were changed on site" for instance. For reverts,
+  it would be useful if devices included their **old** value in the ack message.
 - Depending on business needs caching could be added, either in-process or via memcached or redis or
   similar.
 - I would physically separate the workers from the API. We can't do this right now because the
   simulator lives in-process, but in real life, I would host the API in one place, and the workers
   in another.
-- Spend more time on debugging tools. I have given no thoughts to debugging, trace collection,
+- Spend more time on debugging tools. I have given no thought to debugging, trace collection,
   performance measurements, etc.
-- Create a skill for feature development. Something that reflects the teams conventions more
-  conretely, and can help with 'gotchas' in testing, so the agent can always lean on knowledge from
+- Create a skill for feature development. Something that reflects the team's conventions more
+  concretely, and can help with 'gotchas' in testing, so the agent can always lean on knowledge from
   prior sessions. Something AI agents struggle with, a new run is often a completely clean context.
 - Spend time cleaning up/reorganizing. Right now everything is just sitting in a single `bulkupdate`
   folder.
