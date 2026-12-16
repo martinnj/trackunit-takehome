@@ -101,7 +101,7 @@ class CreateBulkUpdateTest {
         return graphQl.document("""
                         mutation ($input: CreateBulkUpdateInput!) {
                           createBulkUpdate(input: $input) {
-                            bulkUpdate { id kind settingKey value createdAt }
+                            bulkUpdate { id kind status settingKey value createdAt counts { total } devices { state } }
                             errors { code message }
                           }
                         }

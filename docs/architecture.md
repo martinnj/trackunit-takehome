@@ -44,7 +44,7 @@ Two packages under `com.trackunit.devicecase`:
 | `AccountInterceptor` | Passes the `X-Account-Id` header to the controller |
 | `BulkUpdateService` | Create and revert: validation and the rules below |
 | `Setting` | Enum of the three settings, with their allowed values and models |
-| `BulkUpdate`, `CreateBulkUpdateInput`, `CreateBulkUpdatePayload`, `UserError` | Plain records for the GraphQL types |
+| `BulkUpdate`, `BulkUpdateDevice`, `DeviceCounts`, `CreateBulkUpdateInput`, `CreateBulkUpdatePayload`, `UserError` | Records for the GraphQL types. `BulkUpdate` also derives the status from the counts. |
 | `BulkUpdateRepository` | All SQL, through Spring's `JdbcClient` |
 | `BulkUpdateWorker` | The scheduled steps |
 | `AckListener` | Stores answers |
@@ -178,6 +178,10 @@ always means there is nothing to look into.
 
 The counts are `total`, `inProgress`, `applied`, `appliedWithDifferentValue`, `failed`, `timedOut` and `skipped`.
 The last six add up to `total`.
+
+One query reads the counts, and the status is derived from them, so those two always agree. The devices are read by a
+second query, only when asked for. If an answer is processed in between, the device list can be slightly newer than the
+counts; the next query shows both up to date.
 
 ## Create
 

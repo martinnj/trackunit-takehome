@@ -39,22 +39,28 @@ mutation {
     value: "POWER_SAVE"
     serialNumbers: ["3416459", "3458520", "3558895", "0000000"]
   }) {
-    bulkUpdate { id settingKey value createdAt }
+    bulkUpdate { id status }
     errors { code message }
   }
 }
 ```
 
 The first two devices are queued. The third is a GW200, which has no `operatingMode`, and the fourth doesn't exist, so
-those two are left out. The API can't show devices yet; until it can, look in the database:
-
-```bash
-docker compose exec db psql -U devicecase -c "SELECT * FROM device_change"
-```
+those two are left out.
 
 ### Query a bulk update
 
-`bulkUpdate(id: "1") { id }` always returns null for now, because it isn't implemented.
+Use the id from the previous request:
+
+```graphql
+{
+  bulkUpdate(id: "1") {
+    status
+    counts { total inProgress applied appliedWithDifferentValue failed timedOut skipped }
+    devices { serialNumber state requestedValue reportedValue previousValue reason updatedAt }
+  }
+}
+```
 
 ## What I built
 
@@ -62,6 +68,7 @@ Work in progress; [plan.md](docs/plan.md) lists what is done.
 
 - **Create a bulk update:** validated and stored with one row per device. Nothing is sent to devices yet, so accepted
   devices stay `PENDING`.
+- **Query a bulk update:** its status, counts per outcome, and what happened to each device.
 
 ## Data model
 
@@ -78,7 +85,14 @@ The [architecture document](docs/architecture.md#data-model) has the full reason
 
 ## States and transitions
 
-(bulk update and per device, a small diagram is welcome)
+A bulk update's status is calculated from its devices:
+
+- `IN_PROGRESS`: at least one device is `PENDING` or `SENT`.
+- `COMPLETED`: every device applied the requested value, so there is nothing to look into.
+- `COMPLETED_WITH_ISSUES`: finished, but at least one device ended in another state. Skipped devices count as issues.
+
+The [architecture document](docs/architecture.md#states) has the device states and a diagram. The transitions are not
+built yet, because nothing is sent.
 
 ## Decisions I made and why
 
@@ -118,10 +132,16 @@ The [architecture document](docs/architecture.md#data-model) has the full reason
 
 **GraphQL schema** (changes to the starter kit's sketch)
 
-- It contains only what is implemented. Status, counts, devices and revert are added back when they work, so GraphiQL
-  never offers a field that fails.
+- It contains only what is implemented. Revert is added back when it works, so GraphiQL never offers an operation
+  that fails.
 - `serialNumber` was removed from `UserError`. Problems with a device are stored with that device, so it would always be
   null.
+
+**Status and counts**
+
+- They are calculated when queried rather than stored, so they can't drift from the devices.
+- The status is derived from the same counts Anna sees, so it can't say "completed" next to a device in progress.
+- Another account's update returns null, the same as one that doesn't exist.
 
 **Account header**
 
@@ -154,8 +174,14 @@ The [architecture document](docs/architecture.md#data-model) has the full reason
 - I read "please don't squash your commits" as being about flattening the whole project. `main` is
   never squashed or rewritten, so it still shows how the work grew.
 - The original commits stay available: pull requests are kept on GH, not deleted after merging.
+- One exception: `e25fa5d` (creating a bulk update, tasks 1.3 and 1.4) was pushed straight to `main` by accident, so it
+  has no pull request. I left it there, because fixing it would mean rewriting pushed history, which was discouraged in
+  the brief.
 
 ## What I cut, and why
+
+- An id that isn't a number, such as `bulkUpdate(id: "abc")`, gives a generic `INTERNAL_ERROR` instead of null. Ids come
+  from the API itself, so I left it.
 
 ## Things that surprised me
 
@@ -167,6 +193,8 @@ The [architecture document](docs/architecture.md#data-model) has the full reason
   is where the header and the GraphiQL page exist.
 - `CreateBulkUpdateTest`: a rejected request stores nothing, a bad device doesn't stop the good ones, input is cleaned
   up, and a device has only one open change per setting. These rules decide what is sent to real machines.
+- `QueryBulkUpdateTest`: each device state leads to the right status, the counts add up, and another account can't see
+  the update. Anna relies on these for "Did it work?". It inserts the states directly, because nothing sends yet.
 - Not covered by an automated test: simultaneous requests. I checked it by hand with 8 requests at once for the same 260
   devices. Each device got one open change, and nothing deadlocked.
 - `ApplicationTest`: the application starts with its schema in place, the test client sends the account header, and the

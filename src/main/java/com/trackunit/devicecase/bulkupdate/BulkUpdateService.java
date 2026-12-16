@@ -49,37 +49,40 @@ class BulkUpdateService {
             return new CreateBulkUpdatePayload(null, errors);
         }
 
-        BulkUpdate bulkUpdate = repository.insertUpdate(accountId, setting.get().key(), value.get());
+        long id = repository.insertUpdate(accountId, setting.get().key(), value.get());
         for (String serialNumber : trimSortAndRemoveDuplicates(input.serialNumbers())) {
-            addDevice(bulkUpdate, accountId, setting.get(), serialNumber);
+            addDevice(id, accountId, setting.get(), value.get(), serialNumber);
         }
-        return new CreateBulkUpdatePayload(bulkUpdate, List.of());
+        return new CreateBulkUpdatePayload(repository.findBulkUpdate(accountId, id).orElseThrow(), List.of());
     }
 
-    private void addDevice(BulkUpdate bulkUpdate, String accountId, Setting setting, String serialNumber) {
+    /** Empty if there is no such bulk update in this account. */
+    Optional<BulkUpdate> find(String accountId, long id) {
+        return repository.findBulkUpdate(accountId, id);
+    }
+
+    List<BulkUpdateDevice> findDevices(String accountId, long bulkUpdateId) {
+        return repository.findDevices(accountId, bulkUpdateId);
+    }
+
+    private void addDevice(long bulkUpdateId, String accountId, Setting setting, String value, String serialNumber) {
         Optional<DeviceInfo> device = directory.findDevice(serialNumber);
         if (device.isEmpty() || !device.get().accountId().equals(accountId)) {
             // The same reason for both, so the caller can't find out which devices other accounts have.
-            skip(bulkUpdate, serialNumber, "UNKNOWN_DEVICE");
+            repository.insertSkipped(bulkUpdateId, serialNumber, setting.key(), value, "UNKNOWN_DEVICE");
             return;
         }
         if (!setting.supportsModel(device.get().model())) {
-            skip(bulkUpdate, serialNumber, "SETTING_NOT_SUPPORTED");
+            repository.insertSkipped(bulkUpdateId, serialNumber, setting.key(), value, "SETTING_NOT_SUPPORTED");
             return;
         }
 
         // Saved before anything is sent, so a revert knows the old value. Null if the device never reported it.
         String previousValue = gateway.reportedSettings(serialNumber).get(setting.key());
-        boolean queued = repository.insertPending(
-                bulkUpdate.id(), serialNumber, setting.key(), previousValue, bulkUpdate.value());
+        boolean queued = repository.insertPending(bulkUpdateId, serialNumber, setting.key(), previousValue, value);
         if (!queued) {
-            skip(bulkUpdate, serialNumber, "CHANGE_IN_PROGRESS");
+            repository.insertSkipped(bulkUpdateId, serialNumber, setting.key(), value, "CHANGE_IN_PROGRESS");
         }
-    }
-
-    private void skip(BulkUpdate bulkUpdate, String serialNumber, String reason) {
-        repository.insertSkipped(
-                bulkUpdate.id(), serialNumber, bulkUpdate.settingKey(), bulkUpdate.value(), reason);
     }
 
     /** Sorted, because two simultaneous requests that insert the same devices in a different order can deadlock. */

@@ -15,7 +15,7 @@ Each row is one pull request.
 | # | Pull request | Tasks | Afterwards you can | Done |
 |---|---|---|---|---|
 | 1 | Database and test setup | 5.1, 5.2, 6.1 | Start the app with its schema in place | [x] |
-| 2 | Create and query | 1.1 to 1.4, 3.1, 3.2 | Create an update in GraphiQL and see its pending devices | [ ] |
+| 2 | Create and query | 1.1 to 1.4, 3.1, 3.2 | Create an update in GraphiQL and see its pending devices | [x] |
 | 3 | Send and receive | 2.1 to 2.5, 6.2 | Answer **"Did it work?"** | [ ] |
 | 4 | Revert | 4.1 to 4.4, 6.3 | Answer **"Undo it."** | [ ] |
 | 5 | Hand-in | 6.4, 6.5 | Submit | [ ] |
@@ -49,9 +49,9 @@ Each row is one pull request.
 
 ## 3. Show the result
 
-- [ ] **3.1 Query.** `bulkUpdate` with its devices, limited to the caller's account. Adds `devices` to the schema.
+- [x] **3.1 Query.** `bulkUpdate` with its devices, limited to the caller's account. Adds `devices` to the schema.
   - *Test:* another account gets null.
-- [ ] **3.2 Status and counts.** Calculated with one grouped query. Adds `status` and `counts` to the schema.
+- [x] **3.2 Status and counts.** Calculated with one grouped query. Adds `status` and `counts` to the schema.
   - *Test:* each status, and the counts adding up to the total.
 
 ## 4. Revert

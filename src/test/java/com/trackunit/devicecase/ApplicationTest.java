@@ -32,10 +32,10 @@ class ApplicationTest {
         assertThat(jdbc.sql("SELECT count(*) FROM bulk_update").query(Long.class).single()).isNotNegative();
     }
 
-    /** The operation fails without the account header, so this shows that the client sends it. */
+    /** The operation fails without the account header, so this shows that the client sends it. Ids start at 1. */
     @Test
     void theGraphQlClientSendsTheAccountHeader() {
-        graphQl.document("{ bulkUpdate(id: 1) { id } }")
+        graphQl.document("{ bulkUpdate(id: 0) { id } }")
                 .execute()
                 .errors().verify()
                 .path("bulkUpdate").valueIsNull();

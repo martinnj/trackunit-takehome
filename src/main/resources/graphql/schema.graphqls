@@ -1,6 +1,7 @@
 # Contains only what is implemented. docs/plan.md lists what is still to come.
 
 type Query {
+    "Null if the update doesn't exist, or belongs to another account."
     bulkUpdate(id: ID!): BulkUpdate
 }
 
@@ -18,14 +19,65 @@ input CreateBulkUpdateInput {
 type BulkUpdate {
     id: ID!
     kind: BulkUpdateKind!
+    status: BulkUpdateStatus!
     settingKey: String!
     value: String
     createdAt: String!
+    counts: DeviceCounts!
+    "Every device that was asked for, in serial number order, including those left out."
+    devices: [BulkUpdateDevice!]!
 }
 
 enum BulkUpdateKind {
     UPDATE
     REVERT
+}
+
+enum BulkUpdateStatus {
+    "At least one device is PENDING or SENT."
+    IN_PROGRESS
+    "Every device applied the requested value."
+    COMPLETED
+    "Finished, but at least one device needs a look. A late answer can still turn this into COMPLETED."
+    COMPLETED_WITH_ISSUES
+}
+
+"All counts except the total add up to the total."
+type DeviceCounts {
+    total: Int!
+    inProgress: Int!
+    applied: Int!
+    appliedWithDifferentValue: Int!
+    failed: Int!
+    timedOut: Int!
+    skipped: Int!
+}
+
+type BulkUpdateDevice {
+    serialNumber: String!
+    state: DeviceUpdateState!
+    requestedValue: String
+    "What the device says it has after the change. Null until it answers."
+    reportedValue: String
+    "The value before this update. Null if unknown, or if the device was skipped."
+    previousValue: String
+    "Why the device failed, timed out or was skipped."
+    reason: String
+    updatedAt: String!
+}
+
+enum DeviceUpdateState {
+    "Waiting to be sent."
+    PENDING
+    "Sent, waiting for an answer."
+    SENT
+    APPLIED
+    APPLIED_WITH_DIFFERENT_VALUE
+    FAILED
+    "No answer in time. A late answer can still change this."
+    TIMED_OUT
+    "Left out, nothing was sent."
+    SKIPPED
 }
 
 type CreateBulkUpdatePayload {
