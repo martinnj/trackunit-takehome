@@ -88,6 +88,7 @@ The [architecture document](docs/architecture.md#data-model) has the full reason
 - `flyway-core`: creates the schema from versioned SQL files at startup, so its evolution is visible in the repo.
 - `flyway-database-postgresql`: Flyway's Postgres support, which is a separate module since Flyway 10.
 - `spring-boot-starter-test`: JUnit, AssertJ and Spring test support.
+- `spring-graphql-test`: a GraphQL test client that can send the account header without adding WebFlux.
 - `spring-boot-testcontainers`: points the application at the test database without extra configuration.
 - `testcontainers` `postgresql`: starts a real Postgres for the tests. H2 doesn't support the partial unique index.
 
@@ -138,7 +139,8 @@ The [architecture document](docs/architecture.md#data-model) has the full reason
   device rejects. It also covers normalisation, because results are decided by comparing values as text.
 - `AccountHeaderTest`: a missing header gives a clear error, and GraphiQL still loads. It uses real HTTP, because that
   is where the header and the GraphiQL page exist.
-  It also starts the whole application on an empty Postgres, so it fails if the migration doesn't run.
+- `ApplicationTest`: the application starts with its schema in place, the test client sends the account header, and the
+  simulator is fast. The other tests build on this setup, so a broken setup shows up here first.
 
 ## How I used AI
 
