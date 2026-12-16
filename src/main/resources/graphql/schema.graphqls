@@ -1,5 +1,3 @@
-# Contains only what is implemented. docs/plan.md lists what is still to come.
-
 type Query {
     "Null if the update doesn't exist, or belongs to another account."
     bulkUpdate(id: ID!): BulkUpdate
@@ -7,6 +5,8 @@ type Query {
 
 type Mutation {
     createBulkUpdate(input: CreateBulkUpdateInput!): CreateBulkUpdatePayload!
+    "Creates a new bulk update that gives each device its value from before the given one."
+    revertBulkUpdate(id: ID!): RevertBulkUpdatePayload!
 }
 
 input CreateBulkUpdateInput {
@@ -21,11 +21,16 @@ type BulkUpdate {
     kind: BulkUpdateKind!
     status: BulkUpdateStatus!
     settingKey: String!
+    "Null for a revert, because each device gets its own old value back."
     value: String
     createdAt: String!
     counts: DeviceCounts!
     "Every device that was asked for, in serial number order, including those left out."
     devices: [BulkUpdateDevice!]!
+    "The bulk update that this one reverts. Null unless this is a revert."
+    reverts: BulkUpdate
+    "The reverts of this bulk update, oldest first. There can be several, because a revert can be repeated."
+    revertedBy: [BulkUpdate!]!
 }
 
 enum BulkUpdateKind {
@@ -87,8 +92,18 @@ type CreateBulkUpdatePayload {
     errors: [UserError!]!
 }
 
+type RevertBulkUpdatePayload {
+    "Null if the revert was refused."
+    bulkUpdate: BulkUpdate
+    "Why the revert was refused. A device that can't be restored is only left out, with a reason."
+    errors: [UserError!]!
+}
+
 type UserError {
-    "UNKNOWN_SETTING, INVALID_VALUE or NO_DEVICES"
+    """
+    When creating: UNKNOWN_SETTING, INVALID_VALUE or NO_DEVICES.
+    When reverting: NOT_FOUND or ORIGINAL_IN_PROGRESS.
+    """
     code: String!
     message: String!
 }

@@ -7,6 +7,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -34,13 +35,27 @@ class BulkUpdateRepository {
                 .single();
     }
 
+    /** Returns the id of the new bulk update. It has no value, because each device gets its own old value. */
+    long insertRevert(String accountId, String settingKey, long revertsId) {
+        return jdbc.sql("""
+                        INSERT INTO bulk_update (account_id, kind, setting_key, reverts_id)
+                        VALUES (:accountId, 'REVERT', :settingKey, :revertsId)
+                        RETURNING id
+                        """)
+                .param("accountId", accountId)
+                .param("settingKey", settingKey)
+                .param("revertsId", revertsId)
+                .query(Long.class)
+                .single();
+    }
+
     /**
      * Empty if there is no such bulk update in this account.
      * A plain join is enough, because every bulk update has at least one device.
      */
     Optional<BulkUpdate> findBulkUpdate(String accountId, long id) {
         return jdbc.sql("""
-                        SELECT b.id, b.kind, b.setting_key, b.value, b.created_at,
+                        SELECT b.id, b.kind, b.setting_key, b.value, b.reverts_id, b.created_at,
                                count(*) AS total,
                                count(*) FILTER (WHERE c.state IN ('PENDING', 'SENT')) AS in_progress,
                                count(*) FILTER (WHERE c.state = 'APPLIED') AS applied,
@@ -74,8 +89,36 @@ class BulkUpdateRepository {
                 row.getString("kind"),
                 row.getString("setting_key"),
                 row.getString("value"),
+                row.getObject("reverts_id", Long.class),
                 row.getTimestamp("created_at").toInstant(),
                 counts);
+    }
+
+    /** The ids of the reverts of a bulk update, oldest first. */
+    List<Long> findRevertIds(String accountId, long bulkUpdateId) {
+        return jdbc.sql("""
+                        SELECT id
+                        FROM bulk_update
+                        WHERE reverts_id = :id AND account_id = :accountId
+                        ORDER BY id
+                        """)
+                .param("id", bulkUpdateId)
+                .param("accountId", accountId)
+                .query(Long.class)
+                .list();
+    }
+
+    /** The serial numbers of the devices that got their old value back through an earlier revert of this update. */
+    Set<String> findRestoredDevices(long bulkUpdateId) {
+        return jdbc.sql("""
+                        SELECT c.serial_number
+                        FROM device_change c
+                        JOIN bulk_update b ON b.id = c.bulk_update_id
+                        WHERE b.reverts_id = :id AND c.state = 'APPLIED'
+                        """)
+                .param("id", bulkUpdateId)
+                .query(String.class)
+                .set();
     }
 
     /** In serial number order. Empty if there is no such bulk update in this account. */
@@ -117,7 +160,11 @@ class BulkUpdateRepository {
         return inserted == 1;
     }
 
-    /** Records a device that is left out, so it still shows up in the result. */
+    /**
+     * Records a device that is left out, so it still shows up in the result.
+     *
+     * @param requestedValue what the device would have been sent. Null for a revert if the old value is unknown.
+     */
     void insertSkipped(long bulkUpdateId, String serialNumber, String settingKey, String requestedValue,
                        String reason) {
         jdbc.sql("""

@@ -69,6 +69,26 @@ Use the id from the previous request, and repeat it to follow the progress. Most
 }
 ```
 
+### Revert a bulk update
+
+This works once the update has finished, so not while its status is `IN_PROGRESS`:
+
+```graphql
+mutation {
+  revertBulkUpdate(id: "1") {
+    bulkUpdate {
+      id
+      reverts { id }
+      devices { serialNumber state requestedValue reason }
+    }
+    errors { code message }
+  }
+}
+```
+
+The revert is a new bulk update with its own id, so follow it with the query above. Devices that can't or shouldn't be
+restored are `SKIPPED`, with a reason.
+
 ## What I built
 
 Work in progress; [plan.md](docs/plan.md) lists what is done.
@@ -77,6 +97,7 @@ Work in progress; [plan.md](docs/plan.md) lists what is done.
 - **Send it and handle the answers:** a scheduled worker sends the changes, matches the answers to them, and times out
   devices that stay silent.
 - **Query a bulk update:** its status, counts per outcome, and what happened to each device.
+- **Revert a bulk update:** a new bulk update that restores the old values, and says which devices it left out and why.
 
 ## Data model
 
@@ -160,10 +181,29 @@ diagram and all the reasons.
   value twice is harmless; losing the change is not.
 - `DEVICE_BUSY` is not retried. Anna sees the reason and can send a new update for those devices.
 
+**Reverting**
+
+- A revert lists every device of the original. The ones it leaves out are `SKIPPED` with a reason, so Anna never has to
+  work out which machines are missing.
+- A device is left out if the original didn't change it, if its old value is unknown, or if its setting was changed
+  since. Sending a guess, or undoing a technician's work, is worse than leaving a device as it is.
+- "Changed since" compares the device's current value with what it *reported* after the original, not with what was
+  requested. A GW200 asked for 30 seconds reports 60, and would otherwise look changed.
+- The comparison is on the value, so a setting that was changed and then changed back isn't noticed. The gateway gives
+  no history to detect that with.
+- A device that never answered the original is left out as `ORIGINAL_TIMED_OUT`, because we don't know if it changed.
+  If it answers late, reverting again restores it.
+- **Reverting a running update** is refused. We don't know yet what it changed, and the timeouts limit the wait.
+- **Reverting twice** is allowed, and skips the devices that were already restored. It is how Anna retries devices that
+  were busy or silent the first time.
+- **Reverting a revert** is allowed and follows the same rules. It is a redo: the update's value comes back. The
+  original still counts as reverted after that, so undoing the redo means reverting the redo.
+- An unknown update and another account's update both give `NOT_FOUND`, so the API doesn't reveal which ids exist.
+
 **GraphQL schema** (changes to the starter kit's sketch)
 
-- It contains only what is implemented. Revert is added back when it works, so GraphiQL never offers an operation
-  that fails.
+- It contains only what is implemented, so GraphiQL never offers an operation that fails.
+- `revertedBy` is a list, because an update can be reverted more than once.
 - `serialNumber` was removed from `UserError`. Problems with a device are stored with that device, so it would always be
   null.
 
@@ -214,6 +254,8 @@ diagram and all the reasons.
   from the API itself, so I left it.
 - If a device disappears from the directory between creating and sending, `send()` throws on every run, and the changes
   queued after it are never sent. The simulator's device list is fixed, so this can't happen here.
+- A revert doesn't check again that its devices still belong to the account. In real life a machine could have been sold
+  since the original update. Accounts are fixed in the simulator.
 
 ## Things that surprised me
 
@@ -230,6 +272,10 @@ diagram and all the reasons.
 - `DidItWorkTest`: the end-to-end test of the asynchronous flow. One update through GraphQL covers a normal device, one
   that refuses, one that answers twice, one that never answers, one that answers after the timeout and one that is left
   out. A second one covers a device that applies another value than requested.
+- `RevertBulkUpdateTest`: which devices a revert restores and why it leaves out the others, the refusals, reverting
+  twice and reverting a revert. A wrong rule here would overwrite a technician's change or leave a machine in the wrong
+  mode. The updates and reverts really run on the simulator, so the old values come from the devices. Only the busy
+  device in the second revert is faked, because the test simulator is never busy.
 - `BulkUpdateWorkerTest`: an unavailable gateway is retried until the limit, and an answer that arrives before its
   command id is stored still counts. The simulator can't produce either on demand.
 - Not covered by an automated test: a restart. I checked it by hand by killing the application right after it had sent

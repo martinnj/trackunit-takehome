@@ -56,15 +56,15 @@ Each row is one pull request.
 
 ## 4. Revert
 
-- [ ] **4.1 Basic revert.** Mutation, checks 1 to 4, and the `reverts` and `revertedBy` links.
+- [x] **4.1 Basic revert.** Mutation, checks 1 to 4, and the `reverts` and `revertedBy` links.
   - *Test:* a device goes back to its old value.
   - *Test:* devices that were unchanged, or whose old value is unknown, are skipped with the right reason.
-- [ ] **4.2 Changed since.** Checks 6 and 7.
+- [x] **4.2 Changed since.** Checks 6 and 7.
   - *Test:* a technician's change, made with `simulateLocalChange()`, survives a revert.
   - *Test:* a GW200 that applied a different value is restored and not mistaken for changed.
-- [ ] **4.3 Refusals.** `ORIGINAL_IN_PROGRESS` and `NOT_FOUND`.
+- [x] **4.3 Refusals.** `ORIGINAL_IN_PROGRESS` and `NOT_FOUND`.
   - *Test:* reverting a running update stores nothing.
-- [ ] **4.4 Revert twice, and revert a revert.** Check 5.
+- [x] **4.4 Revert twice, and revert a revert.** Check 5.
   - *Test:* a second revert skips restored devices and retries a failed one.
   - *Test:* reverting a revert brings the update's value back.
 

@@ -6,6 +6,7 @@ import com.trackunit.devicecase.gateway.DeviceInfo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import org.springframework.stereotype.Service;
@@ -56,6 +57,31 @@ class BulkUpdateService {
         return new CreateBulkUpdatePayload(repository.findBulkUpdate(accountId, id).orElseThrow(), List.of());
     }
 
+    /**
+     * Creates a new bulk update that gives each device its value from before the original. Every device of the original
+     * is listed in it, and those that can't or shouldn't be restored are left out with a reason.
+     */
+    @Transactional
+    RevertBulkUpdatePayload revert(String accountId, long originalId) {
+        Optional<BulkUpdate> original = repository.findBulkUpdate(accountId, originalId);
+        if (original.isEmpty()) {
+            return refuseRevert("NOT_FOUND", "There is no bulk update " + originalId);
+        }
+        if (original.get().status().equals("IN_PROGRESS")) {
+            return refuseRevert("ORIGINAL_IN_PROGRESS",
+                    "Bulk update " + originalId + " is still running. Try again when it has finished");
+        }
+
+        String settingKey = original.get().settingKey();
+        Set<String> restoredEarlier = repository.findRestoredDevices(originalId);
+        long id = repository.insertRevert(accountId, settingKey, originalId);
+        // In serial number order, for the same reason as in create.
+        for (BulkUpdateDevice device : repository.findDevices(accountId, originalId)) {
+            addDeviceToRevert(id, settingKey, device, restoredEarlier.contains(device.serialNumber()));
+        }
+        return new RevertBulkUpdatePayload(repository.findBulkUpdate(accountId, id).orElseThrow(), List.of());
+    }
+
     /** Empty if there is no such bulk update in this account. */
     Optional<BulkUpdate> find(String accountId, long id) {
         return repository.findBulkUpdate(accountId, id);
@@ -63,6 +89,15 @@ class BulkUpdateService {
 
     List<BulkUpdateDevice> findDevices(String accountId, long bulkUpdateId) {
         return repository.findDevices(accountId, bulkUpdateId);
+    }
+
+    /** Oldest first. */
+    List<BulkUpdate> findRevertsOf(String accountId, long bulkUpdateId) {
+        List<BulkUpdate> reverts = new ArrayList<>();
+        for (long id : repository.findRevertIds(accountId, bulkUpdateId)) {
+            reverts.add(repository.findBulkUpdate(accountId, id).orElseThrow());
+        }
+        return reverts;
     }
 
     private void addDevice(long bulkUpdateId, String accountId, Setting setting, String value, String serialNumber) {
@@ -83,6 +118,52 @@ class BulkUpdateService {
         if (!queued) {
             repository.insertSkipped(bulkUpdateId, serialNumber, setting.key(), value, "CHANGE_IN_PROGRESS");
         }
+    }
+
+    private static RevertBulkUpdatePayload refuseRevert(String code, String message) {
+        return new RevertBulkUpdatePayload(null, List.of(new UserError(code, message)));
+    }
+
+    /** @param original what happened to the device in the update that is being reverted */
+    private void addDeviceToRevert(long revertId, String settingKey, BulkUpdateDevice original,
+                                   boolean restoredEarlier) {
+        String serialNumber = original.serialNumber();
+        String oldValue = original.previousValue();
+
+        Optional<String> reason = reasonNothingToRestore(original, restoredEarlier);
+        if (reason.isPresent()) {
+            repository.insertSkipped(revertId, serialNumber, settingKey, oldValue, reason.get());
+            return;
+        }
+
+        // Compared with what the device reported, not with what was requested: a GW200 asked for 30 seconds reports 60.
+        String currentValue = gateway.reportedSettings(serialNumber).get(settingKey);
+        if (!original.reportedValue().equals(currentValue)) {
+            repository.insertSkipped(revertId, serialNumber, settingKey, oldValue, "CHANGED_SINCE");
+            return;
+        }
+
+        boolean queued = repository.insertPending(revertId, serialNumber, settingKey, currentValue, oldValue);
+        if (!queued) {
+            repository.insertSkipped(revertId, serialNumber, settingKey, oldValue, "CHANGE_IN_PROGRESS");
+        }
+    }
+
+    /** The checks on our own records. Empty if the original changed the device and it still needs restoring. */
+    private static Optional<String> reasonNothingToRestore(BulkUpdateDevice original, boolean restoredEarlier) {
+        if (original.state().equals("TIMED_OUT")) {
+            return Optional.of("ORIGINAL_TIMED_OUT");
+        }
+        if (original.state().equals("FAILED") || original.state().equals("SKIPPED")) {
+            return Optional.of("NOT_CHANGED_BY_ORIGINAL");
+        }
+        if (original.previousValue() == null) {
+            return Optional.of("PREVIOUS_VALUE_UNKNOWN");
+        }
+        if (original.previousValue().equals(original.reportedValue())) {
+            return Optional.of("NOT_CHANGED_BY_ORIGINAL");
+        }
+        return restoredEarlier ? Optional.of("ALREADY_REVERTED") : Optional.empty();
     }
 
     /** Sorted, because two simultaneous requests that insert the same devices in a different order can deadlock. */

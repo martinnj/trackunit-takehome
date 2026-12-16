@@ -44,7 +44,7 @@ Two packages under `com.trackunit.devicecase`:
 | `AccountInterceptor` | Passes the `X-Account-Id` header to the controller |
 | `BulkUpdateService` | Create and revert: validation and the rules below |
 | `Setting` | Enum of the three settings, with their allowed values and models |
-| `BulkUpdate`, `BulkUpdateDevice`, `DeviceCounts`, `CreateBulkUpdateInput`, `CreateBulkUpdatePayload`, `UserError` | Records for the GraphQL types. `BulkUpdate` also derives the status from the counts. |
+| `BulkUpdate`, `BulkUpdateDevice`, `DeviceCounts`, `CreateBulkUpdateInput`, `CreateBulkUpdatePayload`, `RevertBulkUpdatePayload`, `UserError` | Records for the GraphQL types. `BulkUpdate` also derives the status from the counts. |
 | `PendingChange` | Record for a change the worker still has to send |
 | `BulkUpdateRepository` | All SQL, through Spring's `JdbcClient` |
 | `BulkUpdateWorker` | The scheduled steps |
@@ -288,6 +288,9 @@ value or skipped. The checks run in this order, and the first match decides:
 
 Check 6 uses the *reported* value, not the requested one: a GW200 asked for 30 seconds reports 60. It treats changes
 by technicians and by other bulk updates the same way.
+
+A skipped row stores the old value as its requested value, so Anna sees what the device would have been sent. Check 5
+counts a device as restored only if it is `APPLIED` in the earlier revert.
 
 After that, a revert is sent, answered and timed out like any other update. Its rows also store the value
 from before the revert.
