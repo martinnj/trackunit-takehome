@@ -14,7 +14,7 @@ Each row is one pull request.
 
 | # | Pull request | Tasks | Afterwards you can | Done |
 |---|---|---|---|---|
-| 1 | Database and test setup | 5.1, 5.2, 6.1 | Start the app with its schema in place | [ ] |
+| 1 | Database and test setup | 5.1, 5.2, 6.1 | Start the app with its schema in place | [x] |
 | 2 | Create and query | 1.1 to 1.4, 3.1, 3.2 | Create an update in GraphiQL and see its pending devices | [ ] |
 | 3 | Send and receive | 2.1 to 2.5, 6.2 | Answer **"Did it work?"** | [ ] |
 | 4 | Revert | 4.1 to 4.4, 6.3 | Answer **"Undo it."** | [ ] |
@@ -27,7 +27,7 @@ Each row is one pull request.
 - [x] **1.2 Account header.** `AccountInterceptor` passes `X-Account-Id` on. A missing header gives a clear error, and
   GraphiQL still loads without one.
 - [ ] **1.3 Create.** Rename the schema sketch to `schema.graphqls`, and add the mutation, service and inserts.
-  Includes the simulator bean.
+  Includes the simulator bean, which has to give way to the one in `TestSetup` during tests.
   - Service methods take the account id, so an operation can't skip the account check unnoticed.
   - *Test:* an invalid value stores nothing.
   - *Test:* a mix of good, unknown, other-account and unsupported devices skips only the bad ones.
@@ -68,17 +68,20 @@ Each row is one pull request.
 
 ## 5. Store it in a relational database
 
-- [ ] **5.1 Flyway.** Add `flyway-core` and `flyway-database-postgresql`, with their reasons in the README.
-- [ ] **5.2 Schema.** `V1__create_bulk_update_tables.sql`, as in the architecture document.
+- [x] **5.1 Flyway.** Add `flyway-core` and `flyway-database-postgresql`, with their reasons in the README.
+- [x] **5.2 Schema.** `V1__create_bulk_update_tables.sql`, as in the architecture document.
   - *Test:* 6.1 starts the application, which runs the migration.
 
 ## 6. Test it
 
 Most tests are listed with their feature. This section covers the shared setup and the tests that span features.
 
-- [ ] **6.1 Test setup.** Testcontainers with Postgres 17, because H2 doesn't support the partial unique index.
-  - The simulator runs with a `timeScale` of 0.01 and no random failures. Timeouts are scaled to match.
-  - Check which GraphQL test client can send headers without adding WebFlux.
+- [x] **6.1 Test setup.** Testcontainers with Postgres 17, because H2 doesn't support the partial unique index.
+  - Everything shared is in `TestSetup`. Test classes also share the running application, so a test must not assume
+    an empty database or an untouched device.
+  - The simulator runs with a `timeScale` of 0.01 and no random failures. Tests scale our timeouts to match,
+    once 2.1 adds them.
+  - GraphQL client: `WebGraphQlTester`. It can send headers, and unlike `HttpGraphQlTester` it doesn't need WebFlux.
   - *Test:* the application starts.
 - [ ] **6.2 End-to-end: "Did it work?"** One update through GraphQL, with the device mix below, checked until it finishes.
   - Use a 1 second answer timeout: normal devices answer within 40 ms, slow ones after 1.5 to 3 seconds.
