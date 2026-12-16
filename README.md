@@ -403,6 +403,8 @@ incident handling in my last position.
   the simulator, but always with simulated devices and a database that starts out empty. I would add
   tests against real hardware, and run migrations against a copy of realistic data.
 - All the regular gitops and CI/CD stuff, build, test, staging pipelines, automatic agent reviews, etc.
+- Create a harness/script for the end-to-end testing so it doesn't have to be hand-fed in a
+  terminal/graphiql.
 
 ## Time spent
 
