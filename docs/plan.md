@@ -17,7 +17,7 @@ Each row is one pull request.
 | 1 | Database and test setup | 5.1, 5.2, 6.1 | Start the app with its schema in place | [x] |
 | 2 | Create and query | 1.1 to 1.4, 3.1, 3.2 | Create an update in GraphiQL and see its pending devices | [x] |
 | 3 | Send and receive | 2.1 to 2.5, 6.2 | Answer **"Did it work?"** | [x] |
-| 4 | Revert | 4.1 to 4.4, 6.3 | Answer **"Undo it."** | [ ] |
+| 4 | Revert | 4.1 to 4.4, 6.3 | Answer **"Undo it."** | [x] |
 | 5 | Hand-in | 6.4, 6.5 | Submit | [ ] |
 
 ## 1. Create a bulk update
@@ -88,7 +88,8 @@ Most tests are listed with their feature. This section covers the shared setup a
 - [x] **6.2 End-to-end: "Did it work?"** One update through GraphQL, with the device mix below, checked until it finishes.
   - Use a 1 second answer timeout: normal devices answer within 40 ms, slow ones after 1.5 to 3 seconds.
   - Check that the slow device is first `TIMED_OUT` and then `APPLIED`.
-- [ ] **6.3 End-to-end: "Undo it."** Update, local change on one device, revert, then compare the simulator's values.
+- [x] **6.3 End-to-end: "Undo it."** Update, local change on one device, revert, then compare the simulator's values.
+  - Includes a device that answers after the first revert, and is restored by a second one.
 - [ ] **6.4 Demo run.** The full flow in Docker at normal speed with 200 devices. Save the requests in the README.
 - [ ] **6.5 README.** Every section filled in, and checked against the code. The author writes *Time spent*,
   *Things that surprised me* and *How I used AI*.

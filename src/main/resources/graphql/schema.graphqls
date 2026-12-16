@@ -61,6 +61,10 @@ type DeviceCounts {
 type BulkUpdateDevice {
     serialNumber: String!
     state: DeviceUpdateState!
+    """
+    The value the device was sent or, if it was skipped, the value it would have been sent.
+    Null if a revert doesn't know the old value.
+    """
     requestedValue: String
     "What the device says it has after the change. Null until it answers."
     reportedValue: String

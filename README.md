@@ -187,6 +187,9 @@ diagram and all the reasons.
   work out which machines are missing.
 - A device is left out if the original didn't change it, if its old value is unknown, or if its setting was changed
   since. Sending a guess, or undoing a technician's work, is worse than leaving a device as it is.
+- A skipped device still shows its old value as `requestedValue`, although nothing was sent. If a technician switched a
+  machine to `DEEP_SLEEP`, Anna sees that the revert would have set `ALWAYS_ON`, and can still send that in a
+  new update. The row doesn't show the value the technician chose, only `CHANGED_SINCE`.
 - "Changed since" compares the device's current value with what it *reported* after the original, not with what was
   requested. A GW200 asked for 30 seconds reports 60, and would otherwise look changed.
 - The comparison is on the value, so a setting that was changed and then changed back isn't noticed. The gateway gives
@@ -276,6 +279,8 @@ diagram and all the reasons.
   twice and reverting a revert. A wrong rule here would overwrite a technician's change or leave a machine in the wrong
   mode. The updates and reverts really run on the simulator, so the old values come from the devices. Only the busy
   device in the second revert is faked, because the test simulator is never busy.
+- `UndoItTest`: the end-to-end test of a revert. It updates six devices, changes one on site, reverts, and then checks
+  what the machines are really set to. One device answers so late that only a second revert can restore it.
 - `BulkUpdateWorkerTest`: an unavailable gateway is retried until the limit, and an answer that arrives before its
   command id is stored still counts. The simulator can't produce either on demand.
 - Not covered by an automated test: a restart. I checked it by hand by killing the application right after it had sent

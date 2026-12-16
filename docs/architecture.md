@@ -289,7 +289,8 @@ value or skipped. The checks run in this order, and the first match decides:
 Check 6 uses the *reported* value, not the requested one: a GW200 asked for 30 seconds reports 60. It treats changes
 by technicians and by other bulk updates the same way.
 
-A skipped row stores the old value as its requested value, so Anna sees what the device would have been sent. Check 5
+A skipped row stores the old value as its requested value, so Anna sees what the device would have been sent. It is null
+if the original didn't save an old value, because it was unknown or the original skipped the device too. Check 5
 counts a device as restored only if it is `APPLIED` in the earlier revert.
 
 After that, a revert is sent, answered and timed out like any other update. Its rows also store the value
