@@ -124,8 +124,6 @@ change can't be shown this way, because only the tests can simulate one; the new
 
 ## What I built
 
-Work in progress; [plan.md](docs/plan.md) lists what is done.
-
 - **Create a bulk update:** validated and stored with one row per device.
 - **Send it and handle the answers:** a scheduled worker sends the changes, matches the answers to them, and times out
   devices that stay silent.
@@ -162,8 +160,6 @@ A device that was left out is `SKIPPED` from the start. The [architecture docume
 diagram and all the reasons.
 
 ## Decisions I made and why
-
-(validation, async handling, timeouts, revert rules, anything you weighed up)
 
 **Libraries**
 
@@ -292,6 +288,9 @@ diagram and all the reasons.
   queued after it are never sent. The simulator's device list is fixed, so this can't happen here.
 - A revert doesn't check again that its devices still belong to the account. In real life a machine could have been sold
   since the original update. Accounts are fixed in the simulator.
+- If an update is reverted twice in quick succession, the second revert can give `CHANGED_SINCE` as the reason where
+  `CHANGE_IN_PROGRESS` would be more accurate. This happens when a device has applied the first revert, but the worker
+  hasn't processed its answer yet, usually within half a second. The device is still correctly left out, so I left it.
 
 ## Things that surprised me
 
@@ -343,13 +342,18 @@ I think the easiest way to explain this is probably with a timeline of sorts:
 2. Got Claude to draft its own guardrails in [CLAUDE.md](CLAUDE.md), then had it adjust them to taste.
    It was asked to use the takehome PDF as the source for hard-rules, which I supplemented with my
    own.
-3. Had Claude create all the minimal glue, like Dockerfile, docker-compose, etc. So the project
+3. Merged in some generalist skills from Matt Pocock (grilling, hand-off, and wait-what), along with
+   my own for craft PR titles and descriptions (commit-pr).
+   They where used to stress-test plans, designs and to catch up on what I thought was weird about
+   either implementations or suggestions.
+4. Had Claude create all the minimal glue, like Dockerfile, docker-compose, etc. So the project
    compiles into a single image with a java application that starts but does nothing.
-4. Created the first drafts of the [Architecture](docs/architecture.md) and [Plan](docs/plan.md)
+5. Created the first drafts of the [Architecture](docs/architecture.md) and [Plan](docs/plan.md)
    documents by ping-ponging with the AI.
-5. Incrementally implemented the plan by starting fresh Claude Code sessions for each major section of
+6. Incrementally implemented the plan by starting fresh Claude Code sessions for each major section of
    the plan. This ensures its context window stays tidy and prevents context bloat, which is both
    expensive and (in my subjective experience) causes most models to perform substantially worse.
+7. Tons of proofreading the README.
 
 The choice to use an agent for all the code is twofold:
 1. The brief made it clear it was expected, and the interviews mentioned Trackunit being AI-first,
@@ -357,6 +361,19 @@ The choice to use an agent for all the code is twofold:
    would be bad at, and assumed a design and supervisor role where it could be used as a rubberduck
    and reviewer of ideas.
 2. I haven't written Java in more than a decade, 4 hours is not enough to relearn. :)
+
+
+### Where I overruled it
+
+Rarely during implementation, and that was the point. Most disagreements came up while planning,
+which was always meant to be a back-and-forth. By the time code was written, the design was settled
+and each step was small, so the agent had little room to run off and need reining in.
+
+What was left was mostly steering: Deciding what went into each step, and questioning choices I
+didn't follow. For example, I asked why a skipped device in a revert still shows a requestedValue.
+I kept the behaviour, but had the reasoning and its downside written down.
+It is the same approach mentioned in "Things that surprised me", about how it reminds me a bit of
+incident handling in my last position.
 
 
 ## If this went to production: what I'd do next
@@ -382,8 +399,9 @@ The choice to use an agent for all the code is twofold:
   prior sessions. Something AI agents struggle with, a new run is often a completely clean context.
 - Spend time cleaning up/reorganizing. Right now everything is just sitting in a single `bulkupdate`
   folder.
-- Combine unit and integration testing. Right now the most 'integration test' we have is the
-  postgres test container, but it is always clean, and the devices are always simulated.
+- Test closer to reality. `DidItWorkTest` and `UndoItTest` already run the whole flow, from GraphQL to
+  the simulator, but always with simulated devices and a database that starts out empty. I would add
+  tests against real hardware, and run migrations against a copy of realistic data.
 - All the regular gitops and CI/CD stuff, build, test, staging pipelines, automatic agent reviews, etc.
 
 ## Time spent
