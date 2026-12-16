@@ -24,44 +24,49 @@ Run the tests with `mvn test`. Docker must be running, because they start their 
 
 ## Example GraphQL requests
 
-### Get the available fields for `bulkUpdate`
-
-```graphql
-{
-  __typename
-  __type(name: "BulkUpdate") {
-    fields {
-      name
-      type { name kind }
-    }
-  }
-}
-```
-
-### Example `bulkUpdate`
-
-Needs the account header. In GraphiQL, add it in the **Headers** tab at the bottom:
+Every request needs the account header. In GraphiQL, add it in the **Headers** tab at the bottom:
 
 ```json
 { "X-Account-Id": "acc_nordbyg" }
 ```
 
+### Create a bulk update
+
 ```graphql
-{
-  bulkUpdate(id: "1") {
-    id
-    status
+mutation {
+  createBulkUpdate(input: {
+    settingKey: "operatingMode"
+    value: "POWER_SAVE"
+    serialNumbers: ["3416459", "3458520", "3558895", "0000000"]
+  }) {
+    bulkUpdate { id settingKey value createdAt }
+    errors { code message }
   }
 }
 ```
-Returns null currently since it's not implemented.
+
+The first two devices are queued. The third is a GW200, which has no `operatingMode`, and the fourth doesn't exist, so
+those two are left out. The API can't show devices yet; until it can, look in the database:
+
+```bash
+docker compose exec db psql -U devicecase -c "SELECT * FROM device_change"
+```
+
+### Query a bulk update
+
+`bulkUpdate(id: "1") { id }` always returns null for now, because it isn't implemented.
 
 ## What I built
+
+Work in progress; [plan.md](docs/plan.md) lists what is done.
+
+- **Create a bulk update:** validated and stored with one row per device. Nothing is sent to devices yet, so accepted
+  devices stay `PENDING`.
 
 ## Data model
 
 The schema is in [V1__create_bulk_update_tables.sql](src/main/resources/db/migration/V1__create_bulk_update_tables.sql).
-No code reads or writes the tables yet.
+`device_ack` is not used yet.
 
 - `bulk_update`: what Anna creates, queries and reverts.
 - `device_change`: one row per device in an update. It is both the list of work to send and the history.
@@ -94,15 +99,36 @@ The [architecture document](docs/architecture.md#data-model) has the full reason
 
 **Validation**
 
+- A problem with the request (unknown setting, invalid value, no devices) rejects all of it, and nothing is stored.
+- A problem with a device leaves out only that device, with a reason. One mistyped serial number shouldn't stop 199
+  other machines from getting ready for winter.
+- Another account's device is reported as `UNKNOWN_DEVICE`, so the API doesn't reveal that it exists.
+- The firmware rule for `DEEP_SLEEP` is not checked up front. The device is the authority, and its own rejection
+  reason will be shown.
 - Integers are normalised (`060` becomes `60`) and values are trimmed. Values are compared as text, and a device
   may report `60` when sent `060` (a GW200 does), so a successful update would look like it applied a different value.
+
+**Creating an update**
+
+- A device with an open change for the same setting is left out as `CHANGE_IN_PROGRESS`. The database index decides
+  this during the insert, because checking first would let two simultaneous requests both get through.
+- Devices are inserted in serial number order, so simultaneous requests can't deadlock.
+- The old value is saved when the update is created, before anything is sent. A crash and resend can then never replace
+  it with the new value.
+
+**GraphQL schema** (changes to the starter kit's sketch)
+
+- It contains only what is implemented. Status, counts, devices and revert are added back when they work, so GraphiQL
+  never offers a field that fails.
+- `serialNumber` was removed from `UserError`. Problems with a device are stored with that device, so it would always be
+  null.
 
 **Account header**
 
 - The check for `X-Account-Id` is in each operation, not in the interceptor. GraphiQL loads the schema without the
   header, so rejecting every request without it would break its documentation and autocomplete.
 - The weakness is that a new operation could forget the check. To limit that, every service method the controller calls
-  will take the account id, so an operation can't reach any data without one. A global check was left out: it would only
+  takes the account id, so an operation can't reach any data without one. A global check was left out: it would only
   prove that the header exists, not that the data belongs to that account.
 
 **Build and runtime**
@@ -139,6 +165,10 @@ The [architecture document](docs/architecture.md#data-model) has the full reason
   device rejects. It also covers normalisation, because results are decided by comparing values as text.
 - `AccountHeaderTest`: a missing header gives a clear error, and GraphiQL still loads. It uses real HTTP, because that
   is where the header and the GraphiQL page exist.
+- `CreateBulkUpdateTest`: a rejected request stores nothing, a bad device doesn't stop the good ones, input is cleaned
+  up, and a device has only one open change per setting. These rules decide what is sent to real machines.
+- Not covered by an automated test: simultaneous requests. I checked it by hand with 8 requests at once for the same 260
+  devices. Each device got one open change, and nothing deadlocked.
 - `ApplicationTest`: the application starts with its schema in place, the test client sends the account header, and the
   simulator is fast. The other tests build on this setup, so a broken setup shows up here first.
 

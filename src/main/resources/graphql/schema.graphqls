@@ -1,0 +1,42 @@
+# Contains only what is implemented. docs/plan.md lists what is still to come.
+
+type Query {
+    bulkUpdate(id: ID!): BulkUpdate
+}
+
+type Mutation {
+    createBulkUpdate(input: CreateBulkUpdateInput!): CreateBulkUpdatePayload!
+}
+
+input CreateBulkUpdateInput {
+    "operatingMode, reportingIntervalSeconds or input1OffsetHours"
+    settingKey: String!
+    value: String!
+    serialNumbers: [String!]!
+}
+
+type BulkUpdate {
+    id: ID!
+    kind: BulkUpdateKind!
+    settingKey: String!
+    value: String
+    createdAt: String!
+}
+
+enum BulkUpdateKind {
+    UPDATE
+    REVERT
+}
+
+type CreateBulkUpdatePayload {
+    "Null if the request was rejected."
+    bulkUpdate: BulkUpdate
+    "Problems with the request as a whole. A problem with one device only leaves out that device."
+    errors: [UserError!]!
+}
+
+type UserError {
+    "UNKNOWN_SETTING, INVALID_VALUE or NO_DEVICES"
+    code: String!
+    message: String!
+}

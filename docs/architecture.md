@@ -44,6 +44,7 @@ Two packages under `com.trackunit.devicecase`:
 | `AccountInterceptor` | Passes the `X-Account-Id` header to the controller |
 | `BulkUpdateService` | Create and revert: validation and the rules below |
 | `Setting` | Enum of the three settings, with their allowed values and models |
+| `BulkUpdate`, `CreateBulkUpdateInput`, `CreateBulkUpdatePayload`, `UserError` | Plain records for the GraphQL types |
 | `BulkUpdateRepository` | All SQL, through Spring's `JdbcClient` |
 | `BulkUpdateWorker` | The scheduled steps |
 | `AckListener` | Stores answers |
@@ -191,6 +192,7 @@ The last six add up to `total`.
 **Problems with a device leave out only that device.** It is stored as `SKIPPED` with a reason. One mistyped serial
 number shouldn't stop 199 other machines from getting ready for winter.
 
+- A skipped row stores the requested value, so Anna sees what the device missed. It has no previous value.
 - A device of another account is reported as `UNKNOWN_DEVICE`, so the API doesn't reveal that it exists.
 - Values are trimmed and integers normalised (`060` becomes `60`), so they compare correctly with reported values.
 - Serial numbers are trimmed, and duplicates are removed.
@@ -302,11 +304,13 @@ Based on the starter kit's sketch, with these changes:
 |---|---|
 | Status, state and count fields filled in | The sketch left them to us |
 | `revertedBy` is a list | An update can be reverted more than once |
+| `serialNumber` removed from `UserError` | Problems with a device are stored on the device's own row, so it would always be null |
 | `reason` stays a string | Devices can send reasons we don't know |
 
 Request problems are returned in the payload's `errors`. A missing `X-Account-Id` header is a normal GraphQL error,
 raised by the operation and not by `AccountInterceptor`, so GraphiQL can still load the schema without it.
 Every `BulkUpdateService` method the controller calls takes the account id, and lookups filter on it in the SQL.
+If a request has several problems, `errors` lists them all.
 `bulkUpdate` returns null for an unknown id or another account's update.
 
 ## Configuration

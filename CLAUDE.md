@@ -114,9 +114,8 @@ Code is in `src/main/java/com/trackunit/devicecase/gateway/`. `DeviceSimulator` 
 
 ## Repo notes
 
-- `src/main/resources/graphql/schema-sketch.graphqls` is a starting point, not a contract. Rename it to
-  `schema.graphqls` rather than copying it, or types will be defined twice. Note changes and reasons in
-  the README.
+- `src/main/resources/graphql/schema.graphqls` started as the starter kit's sketch, which is not a contract. It
+  contains only what is implemented. Note changes and reasons in the README.
 - `.gitignore` excludes `*.jar`, which would silently drop a Maven or Gradle wrapper jar.
 
 ## README

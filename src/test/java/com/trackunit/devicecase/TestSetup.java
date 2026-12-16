@@ -4,6 +4,7 @@ import com.trackunit.devicecase.gateway.DeviceSimulator;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.graphql.server.WebGraphQlHandler;
 import org.springframework.graphql.test.tester.WebGraphQlTester;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -19,9 +20,13 @@ public class TestSetup {
         return new PostgreSQLContainer<>("postgres:17-trixie");
     }
 
-    /** 100 times faster than normal, and without random failures, so a test knows what each device will do. */
+    /**
+     * 100 times faster than normal, and without random failures, so a test knows what each device will do.
+     * {@code @Primary} makes the application use this one instead of the one in SimulatorConfig, which stays idle.
+     */
     @Bean
-    DeviceSimulator deviceSimulator() {
+    @Primary
+    DeviceSimulator testDeviceSimulator() {
         return DeviceSimulator.builder()
                 .timeScale(0.01)
                 .seed(42)

@@ -26,17 +26,19 @@ Each row is one pull request.
   - *Test:* limits of each range, an unknown mode, and `060` becoming `60`.
 - [x] **1.2 Account header.** `AccountInterceptor` passes `X-Account-Id` on. A missing header gives a clear error, and
   GraphiQL still loads without one.
-- [ ] **1.3 Create.** Rename the schema sketch to `schema.graphqls`, and add the mutation, service and inserts.
+- [x] **1.3 Create.** Rename the schema sketch to `schema.graphqls`, and add the mutation, service and inserts.
+  The schema contains only what works; later tasks add their own fields.
   Includes the simulator bean, which has to give way to the one in `TestSetup` during tests.
   - Service methods take the account id, so an operation can't skip the account check unnoticed.
   - *Test:* an invalid value stores nothing.
   - *Test:* a mix of good, unknown, other-account and unsupported devices skips only the bad ones.
-- [ ] **1.4 One open change per device.** `ON CONFLICT` insert, with `CHANGE_IN_PROGRESS` as the fallback.
+- [x] **1.4 One open change per device.** `ON CONFLICT` insert, with `CHANGE_IN_PROGRESS` as the fallback.
   - *Test:* a second update of the same device and setting skips it; another setting on that device is accepted.
 
 ## 2. Send it and handle answers
 
-- [ ] **2.1 Configuration.** `BulkUpdateProperties`, scheduling enabled, and an empty worker.
+- [ ] **2.1 Configuration.** `BulkUpdateProperties`, `simulator.time-scale`, scheduling enabled, and an empty
+  worker.
 - [ ] **2.2 Send.** Send `PENDING` rows and store the command id. Retry while the gateway is unavailable, up to the limit.
   - *Test:* with `gatewayFailureRate(1)`, a row stays `PENDING` until the limit and then becomes `FAILED`.
 - [ ] **2.3 Store answers.** `AckListener`, registered before the worker's first run.
@@ -47,9 +49,9 @@ Each row is one pull request.
 
 ## 3. Show the result
 
-- [ ] **3.1 Query.** `bulkUpdate` with its devices, limited to the caller's account.
+- [ ] **3.1 Query.** `bulkUpdate` with its devices, limited to the caller's account. Adds `devices` to the schema.
   - *Test:* another account gets null.
-- [ ] **3.2 Status and counts.** Calculated with one grouped query.
+- [ ] **3.2 Status and counts.** Calculated with one grouped query. Adds `status` and `counts` to the schema.
   - *Test:* each status, and the counts adding up to the total.
 
 ## 4. Revert
