@@ -90,7 +90,7 @@ Most tests are listed with their feature. This section covers the shared setup a
   - Check that the slow device is first `TIMED_OUT` and then `APPLIED`.
 - [x] **6.3 End-to-end: "Undo it."** Update, local change on one device, revert, then compare the simulator's values.
   - Includes a device that answers after the first revert, and is restored by a second one.
-- [ ] **6.4 Demo run.** The full flow in Docker at normal speed with 200 devices. Save the requests in the README.
+- [x] **6.4 Demo run.** The full flow in Docker at normal speed with 200 devices. Save the requests in the README.
 - [ ] **6.5 README.** Every section filled in, and checked against the code. The author writes *Time spent*,
   *Things that surprised me* and *How I used AI*.
 

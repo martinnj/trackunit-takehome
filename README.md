@@ -89,6 +89,39 @@ mutation {
 The revert is a new bulk update with its own id, so follow it with the query above. Devices that can't or shouldn't be
 restored are `SKIPPED`, with a reason.
 
+### Demo: 200 devices at normal speed
+
+With everything running in Docker, this sets the first 200 devices of `acc_nordbyg` to `POWER_SAVE`. Run it from the
+root of the repo:
+
+```bash
+SERIALS=$(awk -F, '$2 == "acc_nordbyg" { print "\"" $1 "\"" }' src/main/resources/devices.csv | head -200 | paste -sd,)
+
+curl -s http://localhost:8090/graphql \
+  -H 'Content-Type: application/json' -H 'X-Account-Id: acc_nordbyg' \
+  -d '{
+    "query": "mutation ($input: CreateBulkUpdateInput!) { createBulkUpdate(input: $input) { bulkUpdate { id status } errors { code message } } }",
+    "variables": { "input": { "settingKey": "operatingMode", "value": "POWER_SAVE", "serialNumbers": ['"$SERIALS"'] } }
+  }'
+```
+
+Then follow it, and revert it, with the two requests above. This is what one run gave. The number of busy devices
+differs per run, because it is random:
+
+| Step | Result |
+|---|---|
+| Update, right after creating it | 167 in progress, 33 skipped (GW200s, which have no `operatingMode`). Reverting it now is refused. |
+| Update, after 6 seconds | 143 applied, 11 busy, 13 not answered yet |
+| Update, after 2 minutes | The last 13 are timed out, so the update is finished |
+| Newer update: 3 of the devices to `DEEP_SLEEP` | 3 applied |
+| First revert | 81 restored, 10 busy, 109 skipped. The 3 newer changes are skipped as `CHANGED_SINCE`. |
+| Update, after almost 6 minutes | 5 of the 13 timed-out devices have answered after all |
+| Second revert | 10 restored: the ones that were busy. 4 of the 5 late devices needed restoring, and timed out again. |
+| Second revert, after 5 minutes | Those 4 have answered too, so 14 restored |
+
+The update really changed 98 devices. Of those, 95 got their old value back and 3 kept their newer one. A technician's
+change can't be shown this way, because only the tests can simulate one; the newer update stands in for it.
+
 ## What I built
 
 Work in progress; [plan.md](docs/plan.md) lists what is done.
