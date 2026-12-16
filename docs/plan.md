@@ -24,10 +24,11 @@ Each row is one pull request.
 
 - [x] **1.1 Settings.** `Setting` enum with allowed values, supported models and value normalisation.
   - *Test:* limits of each range, an unknown mode, and `060` becoming `60`.
-- [ ] **1.2 Account header.** `AccountInterceptor` passes `X-Account-Id` on. A missing header gives a clear error, and
+- [x] **1.2 Account header.** `AccountInterceptor` passes `X-Account-Id` on. A missing header gives a clear error, and
   GraphiQL still loads without one.
 - [ ] **1.3 Create.** Rename the schema sketch to `schema.graphqls`, and add the mutation, service and inserts.
   Includes the simulator bean.
+  - Service methods take the account id, so an operation can't skip the account check unnoticed.
   - *Test:* an invalid value stores nothing.
   - *Test:* a mix of good, unknown, other-account and unsupported devices skips only the bad ones.
 - [ ] **1.4 One open change per device.** `ON CONFLICT` insert, with `CHANGE_IN_PROGRESS` as the fallback.
