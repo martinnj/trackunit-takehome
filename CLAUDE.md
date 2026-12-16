@@ -29,8 +29,11 @@ not need to re-read the PDF. If the two ever disagree, the PDF wins; fix this fi
 
 - **Unclear requirement?** Take the simplest reasonable assumption, record it in the README, continue, and
   mention it in your final message. Ask only if a wrong guess would be expensive to undo.
+- **Follow the design.** `docs/architecture.md` is the reference for the implementation, and `docs/plan.md` lists the
+  tasks in build order. If the code has to deviate, update the document in the same change. Tick a task in the commit
+  that finishes it.
 - **Decisions need a "why".** Record them in the README in the same change as the code.
-- **Design choices not recorded in the README or visible in the code are still open.** Don't present one
+- **Design choices not recorded in `docs/architecture.md`, the README or the code are still open.** Don't present one
   as settled, and don't settle extra ones in passing.
 - **Be honest about state.** Say what is rough, untested or cut. Never claim a test passed without running it.
 - **No Java on the PATH?** Run the build in a JDK container with Docker. Don't search for or install a JDK.
