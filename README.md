@@ -82,6 +82,13 @@ Returns null currently since it's not implemented.
   JRE.
 - Port 8090, because 8080 is often taken, but you can pick whatever in the docker-compose.
 
+**Assumptions**
+
+- Command ids are unique across all devices. The gateway interface doesn't promise this, and in real life they might
+  only be unique per device. The simulator uses random UUIDs, so a clash is extremely unlikely, and I accepted the
+  risk to save time. The fix would be to include the serial number in the key.
+- A serial number belongs to one physical device, never changes and is never reused, so it is used in our keys.
+
 **Git history**
 
 - Each pull request is squash-merged, so `main` has one commit per finished change, without the
