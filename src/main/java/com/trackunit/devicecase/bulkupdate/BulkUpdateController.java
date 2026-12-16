@@ -4,10 +4,13 @@ import graphql.GraphQLContext;
 import graphql.GraphQLError;
 import graphql.GraphqlErrorBuilder;
 import graphql.schema.DataFetchingEnvironment;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.GraphQlExceptionHandler;
 import org.springframework.graphql.data.method.annotation.MutationMapping;
 import org.springframework.graphql.data.method.annotation.QueryMapping;
+import org.springframework.graphql.data.method.annotation.SchemaMapping;
 import org.springframework.graphql.execution.ErrorType;
 import org.springframework.stereotype.Controller;
 
@@ -21,11 +24,15 @@ class BulkUpdateController {
         this.service = service;
     }
 
-    /** Only checks the account for now. Task 3.1 looks up the bulk update. */
     @QueryMapping
-    Object bulkUpdate(GraphQLContext context) {
-        AccountInterceptor.requireAccountId(context);
-        return null;
+    Optional<BulkUpdate> bulkUpdate(@Argument long id, GraphQLContext context) {
+        return service.find(AccountInterceptor.requireAccountId(context), id);
+    }
+
+    /** Fills in {@code BulkUpdate.devices}. Spring only calls this when the request asks for that field. */
+    @SchemaMapping
+    List<BulkUpdateDevice> devices(BulkUpdate bulkUpdate, GraphQLContext context) {
+        return service.findDevices(AccountInterceptor.requireAccountId(context), bulkUpdate.id());
     }
 
     @MutationMapping
