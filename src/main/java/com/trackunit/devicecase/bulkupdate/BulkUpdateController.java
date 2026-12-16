@@ -35,9 +35,29 @@ class BulkUpdateController {
         return service.findDevices(AccountInterceptor.requireAccountId(context), bulkUpdate.id());
     }
 
+    /** Fills in {@code BulkUpdate.reverts}: the original of a revert. Empty for an update. */
+    @SchemaMapping
+    Optional<BulkUpdate> reverts(BulkUpdate bulkUpdate, GraphQLContext context) {
+        if (bulkUpdate.revertsId() == null) {
+            return Optional.empty();
+        }
+        return service.find(AccountInterceptor.requireAccountId(context), bulkUpdate.revertsId());
+    }
+
+    /** Fills in {@code BulkUpdate.revertedBy}. */
+    @SchemaMapping
+    List<BulkUpdate> revertedBy(BulkUpdate bulkUpdate, GraphQLContext context) {
+        return service.findRevertsOf(AccountInterceptor.requireAccountId(context), bulkUpdate.id());
+    }
+
     @MutationMapping
     CreateBulkUpdatePayload createBulkUpdate(@Argument CreateBulkUpdateInput input, GraphQLContext context) {
         return service.create(AccountInterceptor.requireAccountId(context), input);
+    }
+
+    @MutationMapping
+    RevertBulkUpdatePayload revertBulkUpdate(@Argument long id, GraphQLContext context) {
+        return service.revert(AccountInterceptor.requireAccountId(context), id);
     }
 
     /** Without this, Spring hides the message behind a generic INTERNAL_ERROR. */
