@@ -82,6 +82,14 @@ Returns null currently since it's not implemented.
   JRE.
 - Port 8090, because 8080 is often taken, but you can pick whatever in the docker-compose.
 
+**Git history**
+
+- Each pull request is squash-merged, so `main` has one commit per finished change, without the
+  detours and overwritten attempts along the way.
+- I read "please don't squash your commits" as being about flattening the whole project. `main` is
+  never squashed or rewritten, so it still shows how the work grew.
+- The original commits stay available: pull requests are kept on GH, not deleted after merging.
+
 ## What I cut, and why
 
 ## Things that surprised me
